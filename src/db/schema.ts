@@ -73,6 +73,9 @@ export const applications = pgTable(
     scienceGpa: numeric("science_gpa", { precision: 4, scale: 2 }),
     englishGpa: numeric("english_gpa", { precision: 4, scale: 2 }),
     
+    // Rejection workflow
+    rejectionReason: text("rejection_reason"), // เหตุผลที่เจ้าหน้าที่ส่งกลับแก้ไข
+    
     // Workflow Timestamps
     submittedAt: timestamp("submitted_at", { withTimezone: true }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
