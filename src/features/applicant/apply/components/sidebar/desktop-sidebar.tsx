@@ -16,6 +16,7 @@ export function DesktopSidebar() {
     visitedSteps,
     stepValidities,
     goToStep,
+    progressPercent,
   } = useApplyForm();
 
   return (
@@ -108,12 +109,12 @@ export function DesktopSidebar() {
       <div className={layoutStyles.sidebarFooter}>
         <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-zinc-500 font-semibold mb-2">
           <span>ความคืบหน้า</span>
-          <span>{Math.round(((step - 1) / 5) * 100)}%</span>
+          <span>{progressPercent}%</span>
         </div>
         <div className={layoutStyles.progressBar}>
           <div
             className={layoutStyles.progressFill}
-            style={{ width: `${((step - 1) / 5) * 100}%` }}
+            style={{ width: `${progressPercent}%` }}
           />
         </div>
         {draftSaving && (

@@ -14,6 +14,7 @@ import {
   refreshSession,
   destroySession,
 } from "@/server/auth/session";
+import { getSystemSettings } from "@/lib/system-settings";
 
 function mapApplicationForClient(app: {
   grades: { credit: string; grade: string; [key: string]: unknown }[];
@@ -93,7 +94,7 @@ export async function loginOrCreateApplication(nationalId: string) {
   await setSession({ nationalId });
 
   if (existingApp) {
-    const isLocked = ["frozen", "ranked", "exported"].includes(existingApp.status);
+    const isLocked = ["ranked", "exported"].includes(existingApp.status);
     return {
       success: true,
       isNew: false,
@@ -145,7 +146,7 @@ export async function restoreApplicantSession() {
     };
   }
 
-  const isLocked = ["frozen", "ranked", "exported"].includes(existingApp.status);
+  const isLocked = ["ranked", "exported"].includes(existingApp.status);
 
   return {
     success: true as const,
@@ -186,10 +187,15 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
     return { success: false, error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง" };
   }
 
+  const settings = getSystemSettings();
+  if (settings.isRegistrationClosed) {
+    return { success: false, error: "ระบบรับสมัครปิดทำการแล้ว ไม่สามารถบันทึกข้อมูลแบบร่างได้" };
+  }
+
   try {
     const app = await findOrCreateDraftApplication(session.nationalId);
 
-    if (["frozen", "ranked", "exported"].includes(app.status)) {
+    if (["ranked", "exported"].includes(app.status)) {
       return { success: false, error: "ใบสมัครถูกล็อกแล้ว ไม่สามารถบันทึกแบบร่างได้" };
     }
 
@@ -309,6 +315,14 @@ export async function submitOrUpdateApplication(input: any) {
     };
   }
 
+  const settings = getSystemSettings();
+  if (settings.isRegistrationClosed) {
+    return {
+      success: false,
+      error: "ระบบรับสมัครปิดทำการแล้ว ไม่สามารถยื่นหรือแก้ไขใบสมัครได้",
+    };
+  }
+
   // 1. Process and Map Dynamic Form Input
   const rawGrades = Array.isArray(input.grades) ? input.grades : [];
   const mappedGrades = rawGrades.map((g: any) => {
@@ -392,7 +406,7 @@ export async function submitOrUpdateApplication(input: any) {
 
       if (existing) {
         // Prevent editing if the application is locked
-        if (["frozen", "ranked", "exported"].includes(existing.status)) {
+        if (["ranked", "exported"].includes(existing.status)) {
           throw new Error("ใบสมัครถูกล็อกชั่วคราวแล้ว ไม่สามารถบันทึกแก้ไขข้อมูลได้");
         }
 
@@ -540,7 +554,6 @@ export async function getApplicationStatus(nationalId: string) {
     englishGpa: app.englishGpa ? parseFloat(app.englishGpa) : null,
     submittedAt: app.submittedAt?.toISOString() || app.createdAt.toISOString(),
     reviewedAt: app.reviewedAt?.toISOString() || null,
-    frozenAt: app.frozenAt?.toISOString() || null,
     rankedAt: app.rankedAt?.toISOString() || null,
     attachments: app.attachments.map((a) => ({
       id: a.id,

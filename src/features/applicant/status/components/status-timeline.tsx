@@ -33,10 +33,7 @@ export function StatusTimeline({ status, application }: TimelineProps) {
           {TIMELINE_STEPS.map((step, idx) => {
             const isDone = currentStatusIndex >= idx;
             const isCurrent = currentStatusIndex === idx;
-            const time =
-              step.timeField === "reviewedAt"
-                ? (application.reviewedAt as string) || (application.frozenAt as string)
-                : (application[step.timeField] as string | undefined);
+            const time = application[step.timeField] as string | undefined;
 
             return (
               <div

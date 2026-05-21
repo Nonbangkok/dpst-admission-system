@@ -1,0 +1,153 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+
+// Mock environment variables
+vi.mock("@/server/env", () => ({
+  env: {
+    DATABASE_URL: "postgres://mock:mock@localhost:5432/mock",
+    UPLOAD_ROOT: "./uploads",
+    SESSION_SECRET: "mock_session_secret_for_dev_only_987654321",
+    NEXT_PUBLIC_APP_NAME: "DPST Admission Test",
+  },
+}));
+
+// Mock getAdminSession
+vi.mock("@/server/auth/admin-session", () => ({
+  getAdminSession: vi.fn().mockResolvedValue({ username: "admin" }),
+}));
+
+// Mock system settings store
+let mockSettings = {
+  isRegistrationClosed: false,
+  isRanked: false,
+};
+
+vi.mock("@/lib/system-settings", () => ({
+  getSystemSettings: vi.fn().mockImplementation(() => mockSettings),
+  saveSystemSettings: vi.fn().mockImplementation((s) => {
+    mockSettings = s;
+  }),
+}));
+
+vi.mock("@/db", () => {
+  const queryResult = {
+    data: [] as any[],
+  };
+
+  const chain = {
+    leftJoin: vi.fn().mockImplementation(() => chain),
+    where: vi.fn().mockImplementation(() => chain),
+    then: vi.fn().mockImplementation((onfulfilled) => Promise.resolve(onfulfilled(queryResult.data))),
+  };
+
+  const mockDb = {
+    select: vi.fn().mockImplementation(() => ({
+      from: vi.fn().mockImplementation(() => chain),
+    })),
+    transaction: vi.fn().mockImplementation(async (cb) => {
+      const mockTx = {
+        update: vi.fn().mockReturnThis(),
+        set: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        returning: vi.fn().mockResolvedValue([{ id: 1 }]),
+      };
+      return cb(mockTx);
+    }),
+  };
+  return {
+    db: mockDb,
+    queryResult, // Export to allow test access
+  };
+});
+
+// Mock next/cache revalidatePath
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+}));
+
+import {
+  toggleRegistrationClosedAction,
+  runRankingAction,
+  resetWorkflowAction,
+} from "./actions";
+import { db, queryResult } from "@/db";
+
+describe("Ranking Administrative Actions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSettings = {
+      isRegistrationClosed: false,
+      isRanked: false,
+    };
+  });
+
+  describe("toggleRegistrationClosedAction", () => {
+    it("toggles the closed state successfully", async () => {
+      expect(mockSettings.isRegistrationClosed).toBe(false);
+      const res = await toggleRegistrationClosedAction();
+      expect(res.success).toBe(true);
+      expect(res.settings.isRegistrationClosed).toBe(true);
+      expect(mockSettings.isRegistrationClosed).toBe(true);
+    });
+  });
+
+  describe("runRankingAction", () => {
+    it("returns error if registration is not closed", async () => {
+      const res = await runRankingAction();
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("ปิดการรับสมัครก่อน");
+    });
+
+    it("runs the ranking process successfully if registration is closed", async () => {
+      mockSettings.isRegistrationClosed = true;
+
+      const mockEligibleApps = [
+        {
+          id: 1,
+          firstName: "Somchai",
+          lastName: "Deejai",
+          announcementOrder: 1,
+          mathGpa: "3.50",
+          scienceGpa: "3.60",
+          englishGpa: "3.70",
+          gpax: "3.80",
+          examMathScore: "45.00",
+          examScienceScore: "48.00",
+        },
+        {
+          id: 2,
+          firstName: "Somsri",
+          lastName: "Sukdee",
+          announcementOrder: 2,
+          mathGpa: "3.90",
+          scienceGpa: "3.80",
+          englishGpa: "3.85",
+          gpax: "3.90",
+          examMathScore: "48.00",
+          examScienceScore: "50.00",
+        },
+      ];
+
+      queryResult.data = mockEligibleApps;
+
+      const res = await runRankingAction();
+      expect(res.success).toBe(true);
+      expect(res.count).toBe(2);
+      expect(res.settings.isRanked).toBe(true);
+      expect(mockSettings.isRanked).toBe(true);
+    });
+  });
+
+  describe("resetWorkflowAction", () => {
+    it("resets settings and reverts statuses back to approved", async () => {
+      mockSettings = {
+        isRegistrationClosed: true,
+        isRanked: true,
+      };
+
+      const res = await resetWorkflowAction();
+      expect(res.success).toBe(true);
+      expect(res.settings.isRegistrationClosed).toBe(false);
+      expect(res.settings.isRanked).toBe(false);
+    });
+  });
+});

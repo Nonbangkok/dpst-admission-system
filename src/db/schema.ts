@@ -17,7 +17,6 @@ export const applicationStatus = pgEnum("application_status", [
   "submitted",
   "approved",
   "rejected",
-  "frozen",
   "ranked",
   "exported",
 ]);
@@ -79,7 +78,6 @@ export const applications = pgTable(
     // Workflow Timestamps
     submittedAt: timestamp("submitted_at", { withTimezone: true }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
-    frozenAt: timestamp("frozen_at", { withTimezone: true }),
     rankedAt: timestamp("ranked_at", { withTimezone: true }),
     exportedAt: timestamp("exported_at", { withTimezone: true }),
     

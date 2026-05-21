@@ -28,6 +28,7 @@ export function StepReview() {
     handleFinalSubmit,
     isGradesFormFilled,
     hasCourseCodeErrors,
+    isSubmitted,
   } = useApplyForm();
 
   return (
@@ -178,7 +179,7 @@ export function StepReview() {
           ) : (
             <>
               <FileCheck className="h-5 w-5" />
-              <span>ส่งใบสมัครออนไลน์อย่างเป็นทางการ</span>
+              <span>{isSubmitted ? "ส่งบันทึกการแก้ไขใบสมัคร" : "ส่งใบสมัครออนไลน์อย่างเป็นทางการ"}</span>
             </>
           )}
         </Button>

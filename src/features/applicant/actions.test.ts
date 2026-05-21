@@ -10,6 +10,15 @@ vi.mock("@/server/env", () => ({
   },
 }));
 
+// Mock system settings
+vi.mock("@/lib/system-settings", () => ({
+  getSystemSettings: vi.fn().mockReturnValue({
+    isRegistrationClosed: false,
+    isRanked: false,
+  }),
+  saveSystemSettings: vi.fn(),
+}));
+
 import {
   loginOrCreateApplication,
   submitOrUpdateApplication,
@@ -144,10 +153,10 @@ describe("Applicant Actions", () => {
       expect(res.application?.gpax).toBe(3.90);
     });
 
-    it("detects application as locked if status is frozen/ranked/exported", async () => {
+    it("detects application as locked if status is ranked/exported", async () => {
       const mockApp = {
         id: 42,
-        status: "frozen",
+        status: "ranked",
         nationalId: "1200100412340",
         firstName: "ทดสอบ",
         lastName: "ระบบ",

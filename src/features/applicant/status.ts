@@ -3,7 +3,6 @@ export const APPLICATION_STATUSES = [
   "submitted",
   "approved",
   "rejected",
-  "frozen",
   "ranked",
   "exported",
 ] as const;

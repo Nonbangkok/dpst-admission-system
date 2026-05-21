@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     }
 
     // Ensure application is not locked
-    if (["frozen", "ranked", "exported"].includes(app.status)) {
+    if (["ranked", "exported"].includes(app.status)) {
       return NextResponse.json({ error: "ใบสมัครถูกล็อกแล้ว ไม่สามารถปรับเปลี่ยนไฟล์แนบได้" }, { status: 403 });
     }
 

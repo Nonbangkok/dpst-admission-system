@@ -108,6 +108,7 @@ type ApplyFormContextValue = {
   goToStep: (targetStep: number) => void;
   applicationStatus: string | null;
   isSubmitted: boolean;
+  progressPercent: number;
 };
 
 const ApplyFormContext = createContext<ApplyFormContextValue | null>(null);
@@ -640,6 +641,16 @@ export function ApplyFormProvider({ children }: { children: React.ReactNode }) {
     attachmentsList,
   ]);
 
+  const progressPercent = useMemo(() => {
+    let completedCount = 0;
+    for (let i = 1; i <= 6; i++) {
+      if (visitedSteps[i] && stepValidities[i as keyof typeof stepValidities]) {
+        completedCount++;
+      }
+    }
+    return Math.round((completedCount / 6) * 100);
+  }, [visitedSteps, stepValidities]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValidNationalId) return;
@@ -942,6 +953,7 @@ export function ApplyFormProvider({ children }: { children: React.ReactNode }) {
     goToStep,
     applicationStatus,
     isSubmitted,
+    progressPercent,
   };
 
   return <ApplyFormContext.Provider value={value}>{children}</ApplyFormContext.Provider>;

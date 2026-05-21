@@ -8,8 +8,7 @@ const IV_LENGTH = 12;
 /** 24 hours — enough time to complete the multi-step form */
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24;
 
-const COOKIE_NAME =
-  process.env.NODE_ENV === "production" ? "__Host-dpst_session" : "dpst_session";
+const COOKIE_NAME = "dpst_session";
 
 function getKey(): Buffer {
   return crypto.createHash("sha256").update(env.SESSION_SECRET).digest();
@@ -55,7 +54,7 @@ function sessionCookieOptions() {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: "strict" as const,
+    sameSite: "lax" as const,
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
     priority: "high" as const,

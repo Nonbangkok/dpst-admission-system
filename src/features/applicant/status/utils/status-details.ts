@@ -50,15 +50,7 @@ export function getStatusDetails(status: string): StatusDetails {
           "text-rose-600 bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/50",
         icon: XCircle,
       };
-    case "frozen":
-      return {
-        title: "ล็อกประวัติสมัครแล้ว (Frozen)",
-        description:
-          "ระบบปิดรับสมัครและทำการล็อกประวัติสมัครแล้ว ไม่สามารถแก้ไขได้เพิ่มเติมอีก",
-        colorClass:
-          "text-slate-600 bg-slate-100 dark:bg-zinc-800 border-slate-300 dark:border-zinc-700",
-        icon: CheckCircle2,
-      };
+
     case "ranked":
       return {
         title: "ประมวลผลจัดอันดับเรียบร้อย (Ranked)",
@@ -94,8 +86,6 @@ export function getCurrentStatusIndex(status: string): number {
       ? "submitted"
       : status === "exported"
         ? "ranked"
-        : status === "frozen"
-          ? "approved"
-          : status;
+        : status;
   return statusList.indexOf(normalized as (typeof statusList)[number]);
 }
