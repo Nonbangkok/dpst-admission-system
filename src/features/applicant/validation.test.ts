@@ -66,7 +66,7 @@ describe("courseGradeInputSchema", () => {
       grade: 3.5,
     };
     expect(() => courseGradeInputSchema.parse(invalidCredit)).toThrow(
-      "หน่วยกิตต้องมากกว่าศูนย์"
+      "หน่วยกิตไม่ถูกต้อง"
     );
 
     const invalidGrade = {
@@ -78,7 +78,7 @@ describe("courseGradeInputSchema", () => {
       grade: 4.5,
     };
     expect(() => courseGradeInputSchema.parse(invalidGrade)).toThrow(
-      "เกรดสูงสุดคือ 4.00"
+      "เกรดไม่ถูกต้อง"
     );
   });
 });
@@ -124,7 +124,7 @@ describe("applicationFormSchema", () => {
       schoolName: "โรงเรียนอนุบาล",
       schoolProvince: "นครศรีธรรมราช",
       gpax: 3.85,
-      grades: generateMockGrades(3.8, 1.5),
+      grades: generateMockGrades(3.5, 1.5),
     };
 
     expect(applicationFormSchema.parse(validForm)).toBeDefined();
@@ -152,7 +152,7 @@ describe("applicationFormSchema", () => {
     };
 
     expect(() => applicationFormSchema.parse(invalidForm)).toThrow(
-      "ข้อมูลเกรดต้องครบทั้ง 5 ภาคเรียน"
+      "ข้อมูลเกรดไม่ครบถ้วน"
     );
   });
 });

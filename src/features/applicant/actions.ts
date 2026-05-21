@@ -86,8 +86,49 @@ export async function submitOrUpdateApplication(input: any) {
     };
   }
 
+  // 1. Process and Map Dynamic Form Input
+  const rawGrades = Array.isArray(input.grades) ? input.grades : [];
+  const mappedGrades = rawGrades.map((g: any) => {
+    const courseCode = (g.courseCode || "").trim().toUpperCase();
+    const firstChar = courseCode.charAt(0);
+    
+    // Auto-map subjectGroup and courseName
+    let subjectGroup = "";
+    let courseName = "";
+    if (firstChar === "ค") {
+      subjectGroup = "math";
+      courseName = `วิชาคณิตศาสตร์พื้นฐาน (${courseCode})`;
+    } else if (firstChar === "ว") {
+      subjectGroup = "science";
+      courseName = `วิชาวิทยาศาสตร์พื้นฐาน (${courseCode})`;
+    } else if (firstChar === "อ") {
+      subjectGroup = "english";
+      courseName = `วิชาภาษาอังกฤษพื้นฐาน (${courseCode})`;
+    } else {
+      // Fallback values for invalid code to let Zod handle validation messages properly
+      subjectGroup = "math";
+      courseName = `วิชาพื้นฐาน (${courseCode})`;
+    }
+
+    return {
+      semester: typeof g.semester === "string" ? parseInt(g.semester, 10) : g.semester,
+      courseCode,
+      credit: typeof g.credit === "string" ? parseFloat(g.credit) : g.credit,
+      grade: typeof g.grade === "string" ? parseFloat(g.grade) : g.grade,
+      subjectGroup,
+      courseName,
+    };
+  });
+
+  const processedInput = {
+    ...input,
+    gpax: typeof input.gpax === "string" ? parseFloat(input.gpax) : input.gpax,
+    announcementOrder: typeof input.announcementOrder === "string" ? parseInt(input.announcementOrder, 10) : input.announcementOrder,
+    grades: mappedGrades,
+  };
+
   // 1. Validate Form Input with Zod
-  const result = applicationFormSchema.safeParse(input);
+  const result = applicationFormSchema.safeParse(processedInput);
   if (!result.success) {
     const errorMsgs = result.error.issues.map((e) => e.message);
     return {

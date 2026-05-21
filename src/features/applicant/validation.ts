@@ -23,11 +23,17 @@ export const courseGradeInputSchema = z.object({
   courseCode: z.string()
     .min(1, "กรุณากรอกรหัสวิชา")
     .refine((val) => isCoreSubjectCode(val), {
-      message: "รหัสวิชาต้องเป็นวิชาพื้นฐาน (หลักที่ 3 ของส่วนที่เป็นตัวเลขต้องเป็น 1)",
+      message: "รหัสวิชาต้องเป็นวิชาพื้นฐาน (ยาว 6 หลัก, ขึ้นต้นด้วย ค/ว/อ, หลักที่ 3 เป็นเลข 1)",
     }),
   courseName: z.string().min(1, "กรุณากรอกชื่อวิชา"),
-  credit: z.number().positive("หน่วยกิตต้องมากกว่าศูนย์"),
-  grade: z.number().min(0, "เกรดต่ำสุดคือ 0.00").max(4, "เกรดสูงสุดคือ 4.00"),
+  credit: z.number()
+    .refine((val) => [0.5, 1.0, 1.5, 2.0, 2.5, 3.0].includes(val), {
+      message: "หน่วยกิตไม่ถูกต้อง",
+    }),
+  grade: z.number()
+    .refine((val) => [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0].includes(val), {
+      message: "เกรดไม่ถูกต้อง",
+    }),
 });
 
 export type CourseGradeInput = z.infer<typeof courseGradeInputSchema>;
@@ -63,25 +69,20 @@ export const applicationFormSchema = z.object({
   gpax: z.number().min(0).max(4, "GPAX สูงสุดคือ 4.00"),
   grades: z.array(courseGradeInputSchema)
     .refine((grades) => {
-      // Validate that there is exactly 15 grades: 5 semesters * 3 subject groups
-      if (grades.length !== 15) return false;
+      // Validate that each semester (1 to 5) has at least one math, one science, and one english course
+      const expectedGroups = ["math", "science", "english"] as const;
       
-      const groups = ["math", "science", "english"] as const;
-      for (const group of groups) {
-        const semesters = grades
-          .filter((g) => g.subjectGroup === group)
-          .map((g) => g.semester);
+      for (let sem = 1; sem <= 5; sem++) {
+        const semGrades = grades.filter((g) => g.semester === sem);
         
-        // Semesters must be exactly [1, 2, 3, 4, 5]
-        const uniqueSemesters = new Set(semesters);
-        if (uniqueSemesters.size !== 5) return false;
-        for (let sem = 1; sem <= 5; sem++) {
-          if (!uniqueSemesters.has(sem)) return false;
+        for (const group of expectedGroups) {
+          const hasGroup = semGrades.some((g) => g.subjectGroup === group);
+          if (!hasGroup) return false;
         }
       }
       return true;
     }, {
-      message: "ข้อมูลเกรดต้องครบทั้ง 5 ภาคเรียน สำหรับวิชาคณิตศาสตร์ วิทยาศาสตร์ และภาษาอังกฤษ (รวม 15 รายการ)",
+      message: "ข้อมูลเกรดไม่ครบถ้วน: ต้องกรอกรายวิชาคณิตศาสตร์ (ค), วิทยาศาสตร์ (ว), และภาษาอังกฤษ (อ) พื้นฐาน อย่างน้อยอย่างละ 1 วิชา ในแต่ละภาคเรียน (ม.1 เทอม 1 ถึง ม.3 เทอม 1)",
     }),
 });
 

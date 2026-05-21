@@ -146,6 +146,8 @@ export async function POST(request: Request) {
         id: inserted.id,
         documentType: inserted.documentType,
         originalName: inserted.originalName,
+        storedName: inserted.storedName,
+        mimeType: inserted.mimeType,
       },
     });
 

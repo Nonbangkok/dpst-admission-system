@@ -168,38 +168,79 @@ function StatusContent() {
   const currentStatusIndex = application ? statusList.indexOf(application.status === "rejected" ? "submitted" : application.status === "exported" ? "ranked" : application.status === "frozen" ? "approved" : application.status) : -1;
 
   return (
-    <div className="min-h-screen bg-linear-to-b from-slate-50 to-slate-100 dark:from-zinc-950 dark:to-zinc-900 font-sans pb-24 text-slate-800 dark:text-zinc-100">
-      {/* Top decorative gradient bar */}
-      <div className="h-2 w-full bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600" />
-
-      {/* Navigation Header */}
-      <header className="bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-slate-200/50 dark:border-zinc-800/80 sticky top-0 z-50 py-4 shadow-xs">
-        <div className="max-w-6xl mx-auto px-4 flex justify-between items-center w-full">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="p-2 bg-blue-50 dark:bg-indigo-950/60 text-blue-600 dark:text-indigo-400 rounded-xl group-hover:scale-105 transition-transform">
+    <div className="min-h-screen bg-linear-to-b from-slate-50 to-slate-100 dark:from-zinc-950 dark:to-zinc-900 font-sans flex text-slate-800 dark:text-zinc-100">
+      {/* Left Sidebar: Header + Navigation (Desktop) */}
+      <aside className="hidden lg:flex flex-col w-72 shrink-0 fixed inset-y-0 left-0 z-50 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-r border-slate-200/50 dark:border-zinc-800/80 shadow-xs">
+        <div className="h-2 w-full bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600 shrink-0" />
+        <div className="p-6 border-b border-slate-100 dark:border-zinc-800 flex-1 flex flex-col">
+          <Link href="/" className="flex items-center gap-2.5 group mb-8">
+            <div className="p-2 bg-blue-50 dark:bg-indigo-950/60 text-blue-600 dark:text-indigo-400 rounded-xl group-hover:scale-105 transition-transform shrink-0">
               <GraduationCap className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base leading-none">
+              <h2 className="font-extrabold text-slate-900 dark:text-white text-sm leading-tight">
                 โครงการ พสวท. (สู่ความเป็นเลิศ)
               </h2>
-              <span className="text-[10px] sm:text-xs text-slate-400 dark:text-zinc-500">
-                โรงเรียนเบญจมราชูทิศ | ติดตามสถานะ
+              <span className="text-[10px] text-slate-400 dark:text-zinc-500">
+                โรงเรียนเบญจมราชูทิศ
               </span>
             </div>
           </Link>
-          <Link
-            href="/apply"
-            className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-indigo-400 dark:hover:text-indigo-300 flex items-center gap-1 transition-colors"
-          >
-            <span>หน้าหลักฟอร์มสมัคร</span>
-            <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </header>
 
-      {/* Main Container */}
-      <main className="max-w-3xl mx-auto px-4 mt-12">
+          <nav className="flex flex-col gap-2 mt-auto">
+            <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider px-2 mb-1">
+              เมนู
+            </span>
+            <Link
+              href="/"
+              className="flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-zinc-800/50 rounded-xl transition-colors"
+            >
+              หน้าหลักระบบ
+            </Link>
+            <Link
+              href="/apply"
+              className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs font-bold text-blue-600 dark:text-indigo-400 bg-blue-50/80 dark:bg-indigo-950/30 hover:bg-blue-100 dark:hover:bg-indigo-950/50 rounded-xl transition-colors"
+            >
+              <span>หน้าหลักฟอร์มสมัคร</span>
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            </Link>
+          </nav>
+        </div>
+      </aside>
+
+      {/* Main content area */}
+      <div className="flex-1 flex flex-col min-w-0 lg:ml-72">
+        {/* Top decorative gradient bar (mobile) */}
+        <div className="lg:hidden h-2 w-full bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600 shrink-0" />
+
+        {/* Mobile Header bar */}
+        <header className="lg:hidden sticky top-0 z-40 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-slate-200/50 dark:border-zinc-800/80 py-3 shadow-xs">
+          <div className="px-4 flex justify-between items-center w-full">
+            <Link href="/" className="flex items-center gap-2 group min-w-0">
+              <div className="p-1.5 bg-blue-50 dark:bg-indigo-950/60 text-blue-600 dark:text-indigo-400 rounded-lg shrink-0">
+                <GraduationCap className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-extrabold text-slate-900 dark:text-white text-xs leading-none truncate">
+                  โครงการ พสวท.
+                </h2>
+                <span className="text-[9px] text-slate-400 dark:text-zinc-500 truncate block">
+                  ติดตามสถานะ
+                </span>
+              </div>
+            </Link>
+            <Link
+              href="/apply"
+              className="text-[10px] font-bold text-blue-600 dark:text-indigo-400 flex items-center gap-0.5 transition-colors shrink-0"
+            >
+              <span>สมัคร</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </header>
+
+        {/* Main Container */}
+        <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 lg:py-12 pb-24">
         {/* Page Title */}
         <div className="text-center space-y-3 mb-10">
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -519,7 +560,8 @@ function StatusContent() {
             </div>
           </div>
         )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

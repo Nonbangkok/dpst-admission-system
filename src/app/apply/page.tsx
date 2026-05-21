@@ -18,6 +18,9 @@ import {
   LogOut,
   Loader2,
   AlertCircle,
+  Eye,
+  X,
+  FileText,
 } from "lucide-react";
 import {
   loginOrCreateApplication,
@@ -60,6 +63,14 @@ const DEFAULT_COURSES = [
   { subjectGroup: "english", semester: 4, courseCode: "อ22102", courseName: "ภาษาอังกฤษพื้นฐาน 4", credit: 1.5, grade: "" },
   { subjectGroup: "english", semester: 5, courseCode: "อ23101", courseName: "ภาษาอังกฤษพื้นฐาน 5", credit: 1.5, grade: "" },
 ];
+
+const SEMESTER_NAMES: Record<number, string> = {
+  1: "มัธยมศึกษาปีที่ 1 ภาคเรียนที่ 1",
+  2: "มัธยมศึกษาปีที่ 1 ภาคเรียนที่ 2",
+  3: "มัธยมศึกษาปีที่ 2 ภาคเรียนที่ 1",
+  4: "มัธยมศึกษาปีที่ 2 ภาคเรียนที่ 2",
+  5: "มัธยมศึกษาปีที่ 3 ภาคเรียนที่ 1",
+};
 
 export default function ApplyPage() {
   const router = useRouter();
@@ -105,6 +116,43 @@ export default function ApplyPage() {
   const [gpaxInput, setGpaxInput] = useState<string>("");
   const [grades, setGrades] = useState<any[]>(DEFAULT_COURSES);
 
+  // Helper methods to manage dynamic core courses rows
+  const addGradeRow = (semesterNum: number) => {
+    setGrades((prev) => [
+      ...prev,
+      {
+        semester: semesterNum,
+        courseCode: "",
+        credit: "",
+        grade: "",
+        subjectGroup: "math",
+        courseName: "",
+      },
+    ]);
+  };
+
+  const removeGradeRow = (globalIdx: number) => {
+    setGrades((prev) => prev.filter((_, idx) => idx !== globalIdx));
+  };
+
+  const getSemesterCompleteness = (semNum: number) => {
+    const semGrades = grades.filter((g) => g.semester === semNum);
+    const missing: string[] = [];
+    
+    const hasMath = semGrades.some((g) => (g.courseCode || "").trim().toUpperCase().startsWith("ค"));
+    const hasScience = semGrades.some((g) => (g.courseCode || "").trim().toUpperCase().startsWith("ว"));
+    const hasEnglish = semGrades.some((g) => (g.courseCode || "").trim().toUpperCase().startsWith("อ"));
+    
+    if (!hasMath) missing.push("คณิตศาสตร์ (ค)");
+    if (!hasScience) missing.push("วิทยาศาสตร์ (ว)");
+    if (!hasEnglish) missing.push("ภาษาอังกฤษ (อ)");
+    
+    return {
+      isComplete: missing.length === 0,
+      missing,
+    };
+  };
+
   // Uploaded files metadata
   const [attachmentsList, setAttachmentsList] = useState<{
     photo: any | null;
@@ -117,6 +165,11 @@ export default function ApplyPage() {
     transcriptBack: null,
     idCard: null,
   });
+
+  // Preview URLs for uploaded files (client-side object URLs or server URLs)
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  // Fullscreen preview modal state
+  const [previewModal, setPreviewModal] = useState<{ url: string; label: string; mimeType: string } | null>(null);
 
   const [consentChecked, setConsentChecked] = useState<boolean>(false);
 
@@ -136,14 +189,20 @@ export default function ApplyPage() {
     try {
       const getWeightedGpa = (group: string) => {
         const filtered = grades
-          .filter((g) => g.subjectGroup === group)
+          .filter((g) => {
+            const code = (g.courseCode || "").trim().toUpperCase();
+            if (code.startsWith("ค")) return group === "math";
+            if (code.startsWith("ว")) return group === "science";
+            if (code.startsWith("อ")) return group === "english";
+            return false;
+          })
           .map((g) => ({
             grade: g.grade !== "" ? parseFloat(g.grade) : 0,
             credit: g.credit !== "" ? parseFloat(g.credit) : 0,
           }));
         
         // Ensure all are filled to calculate weighted average
-        if (filtered.some((f) => isNaN(f.grade) || f.credit <= 0)) return 0;
+        if (filtered.length === 0 || filtered.some((f) => isNaN(f.grade) || f.credit <= 0)) return 0;
         
         return calculateWeightedAverage(filtered);
       };
@@ -172,9 +231,36 @@ export default function ApplyPage() {
     }
   }, [grades, gpaxInput]);
 
-  // Check if all 15 grades are filled out
+  // Check if all dynamic grades are filled out, codes are valid, and all semesters have core subjects
   const isGradesFormFilled = useMemo(() => {
-    return grades.every((g) => g.grade !== "" && g.credit !== "" && !isNaN(parseFloat(g.grade)) && parseFloat(g.grade) >= 0 && parseFloat(g.grade) <= 4);
+    // 1. Check if all rows are fully filled
+    const allRowsFilled = grades.every((g) => 
+      (g.courseCode || "").trim() !== "" && 
+      g.credit !== "" && 
+      g.credit !== null && 
+      g.credit !== undefined &&
+      g.grade !== "" && 
+      g.grade !== null && 
+      g.grade !== undefined
+    );
+    if (!allRowsFilled) return false;
+
+    // 2. Check course code validation
+    const hasCodeErrors = grades.some((g) => !isCoreSubjectCode(g.courseCode));
+    if (hasCodeErrors) return false;
+
+    // 3. Check completeness for each semester
+    for (let sem = 1; sem <= 5; sem++) {
+      const semGrades = grades.filter((g) => g.semester === sem);
+      const hasMath = semGrades.some((g) => (g.courseCode || "").trim().toUpperCase().startsWith("ค"));
+      const hasScience = semGrades.some((g) => (g.courseCode || "").trim().toUpperCase().startsWith("ว"));
+      const hasEnglish = semGrades.some((g) => (g.courseCode || "").trim().toUpperCase().startsWith("อ"));
+      if (!hasMath || !hasScience || !hasEnglish) {
+        return false;
+      }
+    }
+
+    return true;
   }, [grades]);
 
   // Check if course codes are valid core codes
@@ -373,7 +459,7 @@ export default function ApplyPage() {
 
         setGpaxInput(app.gpax ? parseFloat(app.gpax.toString()).toFixed(2) : "");
 
-        if (app.grades && app.grades.length === 15) {
+        if (app.grades && app.grades.length > 0) {
           setGrades(app.grades);
         }
 
@@ -389,6 +475,14 @@ export default function ApplyPage() {
           transcriptBack: transcriptBack || null,
           idCard: idCard || null,
         });
+
+        // Build server preview URLs for existing attachments
+        const urls: Record<string, string> = {};
+        if (photo?.storedName) urls.photo = `/api/upload/${photo.storedName}`;
+        if (transcriptFront?.storedName) urls.transcriptFront = `/api/upload/${transcriptFront.storedName}`;
+        if (transcriptBack?.storedName) urls.transcriptBack = `/api/upload/${transcriptBack.storedName}`;
+        if (idCard?.storedName) urls.idCard = `/api/upload/${idCard.storedName}`;
+        setPreviewUrls(urls);
       }
 
       setStep(1);
@@ -444,6 +538,16 @@ export default function ApplyPage() {
         ...prev,
         [type]: data.attachment,
       }));
+
+      // Create client-side preview URL from uploaded file
+      const previewUrl = URL.createObjectURL(file);
+      setPreviewUrls((prev) => {
+        // Revoke the old object URL if it was a blob URL
+        if (prev[type] && prev[type].startsWith("blob:")) {
+          URL.revokeObjectURL(prev[type]);
+        }
+        return { ...prev, [type]: previewUrl };
+      });
     } catch {
       alert("ไม่สามารถติดต่อเซิร์ฟเวอร์อัปโหลดไฟล์ได้");
     } finally {
@@ -481,14 +585,32 @@ export default function ApplyPage() {
       schoolName: school.schoolName,
       schoolProvince: school.schoolProvince,
       gpax: parseFloat(gpaxInput),
-      grades: grades.map((g) => ({
-        subjectGroup: g.subjectGroup,
-        semester: g.semester,
-        courseCode: g.courseCode,
-        courseName: g.courseName,
-        credit: parseFloat(g.credit),
-        grade: parseFloat(g.grade),
-      })),
+      grades: grades.map((g) => {
+        const courseCode = (g.courseCode || "").trim().toUpperCase();
+        const firstChar = courseCode.charAt(0);
+        
+        let subjectGroup = "math";
+        let courseName = `วิชาคณิตศาสตร์พื้นฐาน (${courseCode})`;
+        if (firstChar === "ค") {
+          subjectGroup = "math";
+          courseName = `วิชาคณิตศาสตร์พื้นฐาน (${courseCode})`;
+        } else if (firstChar === "ว") {
+          subjectGroup = "science";
+          courseName = `วิชาวิทยาศาสตร์พื้นฐาน (${courseCode})`;
+        } else if (firstChar === "อ") {
+          subjectGroup = "english";
+          courseName = `วิชาภาษาอังกฤษพื้นฐาน (${courseCode})`;
+        }
+
+        return {
+          subjectGroup,
+          semester: typeof g.semester === "string" ? parseInt(g.semester, 10) : g.semester,
+          courseCode,
+          courseName,
+          credit: g.credit !== "" ? parseFloat(g.credit) : 0,
+          grade: g.grade !== "" ? parseFloat(g.grade) : 0,
+        };
+      }),
     };
 
     try {
@@ -534,6 +656,12 @@ export default function ApplyPage() {
     setGpaxInput("");
     setGrades(DEFAULT_COURSES);
     setAttachmentsList({ photo: null, transcriptFront: null, transcriptBack: null, idCard: null });
+    // Revoke all blob preview URLs to free memory
+    Object.values(previewUrls).forEach((url) => {
+      if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+    });
+    setPreviewUrls({});
+    setPreviewModal(null);
     setConsentChecked(false);
   };
 
@@ -630,44 +758,145 @@ export default function ApplyPage() {
 
   // Render Step 1 to 6 Form
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 dark:text-zinc-100 font-sans pb-24">
-      {/* Header bar */}
-      <header className="bg-white dark:bg-zinc-900 border-b border-slate-200/50 dark:border-zinc-800/80 sticky top-0 z-50 py-4 shadow-xs">
-        <div className="max-w-6xl mx-auto px-4 flex justify-between items-center w-full">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 dark:text-zinc-100 font-sans flex pb-24 lg:pb-0">
+      {/* Left Sidebar: Header + Stepper (Desktop) */}
+      <aside className="hidden lg:flex flex-col w-72 shrink-0 fixed inset-y-0 left-0 z-50 bg-white dark:bg-zinc-900 border-r border-slate-200/50 dark:border-zinc-800/80 shadow-xs">
+        {/* Header branding */}
+        <div className="p-6 border-b border-slate-100 dark:border-zinc-800">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-blue-50 dark:bg-indigo-950 text-blue-600 dark:text-indigo-400 rounded-lg">
+            <div className="p-2 bg-blue-50 dark:bg-indigo-950 text-blue-600 dark:text-indigo-400 rounded-lg shrink-0">
               <GraduationCap className="h-5 w-5" />
             </div>
-            <div>
-              <h2 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base leading-none">
+            <div className="min-w-0">
+              <h2 className="font-bold text-slate-900 dark:text-white text-sm leading-tight">
                 ระบบรับสมัคร พสวท. (สู่ความเป็นเลิศ)
               </h2>
-              <span className="text-[10px] sm:text-xs text-slate-400 dark:text-zinc-500 font-mono">
-                ผู้สมัครเลขบัตรประชาชน: {nationalIdInput}
+              <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono block truncate">
+                ผู้สมัคร: {nationalIdInput}
               </span>
             </div>
           </div>
-
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1.5 py-2 px-3.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg transition-colors cursor-pointer"
+            className="mt-4 w-full flex items-center justify-center gap-1.5 py-2 px-3.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg transition-colors cursor-pointer border border-rose-100 dark:border-rose-950/30"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>ออกจากระบบ</span>
           </button>
         </div>
-      </header>
 
-      {/* Stepper Wizard Bar */}
-      <div className="max-w-5xl mx-auto px-4 mt-8">
-        <div className="relative">
-          <div className="absolute top-1/2 left-0 right-0 h-[2px] bg-slate-200 dark:bg-zinc-800 -translate-y-1/2 -z-10" />
-          <div
-            className="absolute top-1/2 left-0 h-[2px] bg-blue-600 -translate-y-1/2 -z-10 transition-all duration-300"
-            style={{ width: `${((step - 1) / 5) * 100}%` }}
-          />
+        <nav className="flex-1 overflow-y-auto px-4 py-6 flex flex-col">
+            <div className="relative flex flex-col gap-1">
+              {/* Vertical connecting line */}
+              <div className="absolute left-[22px] top-[24px] bottom-[24px] w-[2px] bg-slate-200 dark:bg-zinc-800" />
+              <div
+                className="absolute left-[22px] top-[24px] w-[2px] bg-blue-600 transition-all duration-500"
+                style={{ height: `${((step - 1) / 5) * (100 - (100 / 6))}%` }}
+              />
 
-          <div className="flex justify-between w-full">
+              {[
+                { id: 1, label: "ข้อมูลทั่วไป", icon: User },
+                { id: 2, label: "ที่อยู่ติดต่อ", icon: MapPin },
+                { id: 3, label: "ประวัติการศึกษา", icon: GraduationCap },
+                { id: 4, label: "เกรดเฉลี่ย", icon: BookOpen },
+                { id: 5, label: "แนบหลักฐาน", icon: UploadCloud },
+                { id: 6, label: "กดยืนยัน", icon: FileCheck },
+              ].map((s) => {
+                const Icon = s.icon;
+                const isActive = step >= s.id;
+                const isCurrent = step === s.id;
+                return (
+                  <div
+                    key={s.id}
+                    className={`relative flex items-center gap-3 py-3 px-2 rounded-xl transition-all duration-200 ${
+                      isCurrent
+                        ? "bg-blue-50/80 dark:bg-blue-950/20"
+                        : "hover:bg-slate-50 dark:hover:bg-zinc-800/30"
+                    }`}
+                  >
+                    <div
+                      className={`relative z-10 h-11 w-11 rounded-xl flex items-center justify-center border-2 transition-all duration-300 shrink-0 ${
+                        isCurrent
+                          ? "bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-600/25"
+                          : isActive
+                          ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400"
+                          : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-400 dark:text-zinc-500"
+                      }`}
+                    >
+                      {isActive && step > s.id ? (
+                        <Check className="h-5 w-5" />
+                      ) : (
+                        <Icon className="h-5 w-5" />
+                      )}
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-[10px] font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">
+                        ขั้นตอนที่ {s.id}
+                      </span>
+                      <span
+                        className={`text-xs font-bold transition-colors ${
+                          isCurrent
+                            ? "text-blue-700 dark:text-blue-400"
+                            : isActive
+                            ? "text-slate-800 dark:text-white"
+                            : "text-slate-400 dark:text-zinc-500"
+                        }`}
+                      >
+                        {s.label}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+        </nav>
+
+        {/* Progress indicator at bottom */}
+        <div className="p-4 border-t border-slate-100 dark:border-zinc-800 shrink-0">
+          <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-zinc-500 font-semibold mb-2">
+            <span>ความคืบหน้า</span>
+            <span>{Math.round(((step - 1) / 5) * 100)}%</span>
+          </div>
+          <div className="h-2 bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-blue-600 rounded-full transition-all duration-500"
+              style={{ width: `${((step - 1) / 5) * 100}%` }}
+            />
+          </div>
+        </div>
+      </aside>
+
+      {/* Main content area */}
+      <div className="flex-1 flex flex-col min-w-0 lg:ml-72">
+        {/* Mobile Header bar */}
+        <header className="lg:hidden sticky top-0 z-40 bg-white dark:bg-zinc-900 border-b border-slate-200/50 dark:border-zinc-800/80 py-3 shadow-xs">
+          <div className="px-4 flex justify-between items-center w-full">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="p-1.5 bg-blue-50 dark:bg-indigo-950 text-blue-600 dark:text-indigo-400 rounded-lg shrink-0">
+                <GraduationCap className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-bold text-slate-900 dark:text-white text-xs leading-none truncate">
+                  ระบบรับสมัคร พสวท.
+                </h2>
+                <span className="text-[9px] text-slate-400 dark:text-zinc-500 font-mono truncate block">
+                  {nationalIdInput}
+                </span>
+              </div>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1 py-1.5 px-2.5 text-[10px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg transition-colors cursor-pointer shrink-0"
+            >
+              <LogOut className="h-3 w-3" />
+              <span>ออก</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Mobile Stepper (compact horizontal) */}
+        <div className="lg:hidden w-full px-4 pt-4 pb-2">
+          <div className="flex items-center justify-between gap-1">
             {[
               { id: 1, label: "ข้อมูลทั่วไป", icon: User },
               { id: 2, label: "ที่อยู่ติดต่อ", icon: MapPin },
@@ -675,43 +904,49 @@ export default function ApplyPage() {
               { id: 4, label: "เกรดเฉลี่ย", icon: BookOpen },
               { id: 5, label: "แนบหลักฐาน", icon: UploadCloud },
               { id: 6, label: "กดยืนยัน", icon: FileCheck },
-            ].map((s) => {
+            ].map((s, idx) => {
               const Icon = s.icon;
               const isActive = step >= s.id;
               const isCurrent = step === s.id;
               return (
-                <div key={s.id} className="flex flex-col items-center group">
-                  <div
-                    className={`h-10 w-10 sm:h-12 sm:w-12 rounded-2xl flex items-center justify-center border transition-all duration-300 ring-4 ${
-                      isCurrent
-                        ? "bg-blue-600 border-blue-600 text-white ring-blue-100 dark:ring-blue-950/30 scale-105"
-                        : isActive
-                        ? "bg-emerald-100 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 ring-transparent"
-                        : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-400 dark:text-zinc-500 ring-transparent"
-                    }`}
-                  >
-                    {isActive && step > s.id ? (
-                      <Check className="h-5 w-5 sm:h-6 sm:w-6" />
-                    ) : (
-                      <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
-                    )}
+                <React.Fragment key={s.id}>
+                  <div className="flex flex-col items-center">
+                    <div
+                      className={`h-9 w-9 rounded-xl flex items-center justify-center border-2 transition-all duration-300 ${
+                        isCurrent
+                          ? "bg-blue-600 border-blue-600 text-white scale-110 shadow-md shadow-blue-600/25"
+                          : isActive
+                          ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400"
+                          : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-400 dark:text-zinc-500"
+                      }`}
+                    >
+                      {isActive && step > s.id ? (
+                        <Check className="h-4 w-4" />
+                      ) : (
+                        <Icon className="h-4 w-4" />
+                      )}
+                    </div>
+                    <span
+                      className={`mt-1 text-[8px] font-bold transition-colors text-center leading-tight ${
+                        isActive ? "text-slate-700 dark:text-zinc-300" : "text-slate-400 dark:text-zinc-600"
+                      }`}
+                    >
+                      {s.label}
+                    </span>
                   </div>
-                  <span
-                    className={`mt-2.5 text-[10px] sm:text-xs font-bold transition-colors ${
-                      isActive ? "text-slate-800 dark:text-white" : "text-slate-400 dark:text-zinc-500"
-                    }`}
-                  >
-                    {s.label}
-                  </span>
-                </div>
+                  {idx < 5 && (
+                    <div className={`flex-1 h-[2px] mt-[-14px] rounded-full transition-colors ${
+                      step > s.id ? "bg-blue-500" : "bg-slate-200 dark:bg-zinc-800"
+                    }`} />
+                  )}
+                </React.Fragment>
               );
             })}
           </div>
         </div>
-      </div>
 
-      {/* Wizard Form Panels */}
-      <main className="max-w-4xl mx-auto px-4 mt-10">
+        {/* Wizard Form Panels */}
+        <main className="flex-1 min-w-0 max-w-5xl mx-auto w-full px-4 py-8 lg:pr-8 lg:pl-8">
         <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/50 dark:border-zinc-800/80 shadow-xs p-6 sm:p-10 transition-all duration-300">
           {errorMsg && (
             <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-950/50 rounded-xl text-rose-600 dark:text-rose-400 text-xs flex gap-2">
@@ -1132,86 +1367,159 @@ export default function ApplyPage() {
                     </p>
                   </div>
 
-                  {["math", "science", "english"].map((group) => {
-                    const groupTitle = group === "math" ? "คณิตศาสตร์" : group === "science" ? "วิทยาศาสตร์" : "ภาษาอังกฤษ (ต่างประเทศ)";
-                    const groupColor = group === "math" ? "text-blue-600 dark:text-blue-400 border-blue-200" : group === "science" ? "text-purple-600 dark:text-purple-400 border-purple-200" : "text-indigo-600 dark:text-indigo-400 border-indigo-200";
+                  {Array.from({ length: 5 }).map((_, sIdx) => {
+                    const semNum = sIdx + 1;
+                    const semTitle = SEMESTER_NAMES[semNum];
+                    const semGrades = grades.filter((g) => g.semester === semNum);
+                    const completeness = getSemesterCompleteness(semNum);
+
                     return (
-                      <div key={group} className="border border-slate-100 dark:border-zinc-800 rounded-2xl p-5 bg-slate-50/30 dark:bg-zinc-900/50 space-y-4">
-                        <h3 className={`font-black text-sm uppercase tracking-wider border-b pb-2 ${groupColor}`}>
-                          วิชา{groupTitle}พื้นฐาน
-                        </h3>
+                      <div key={semNum} className="border border-slate-100 dark:border-zinc-800 rounded-2xl p-5 bg-slate-50/30 dark:bg-zinc-900/50 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b pb-2 gap-2">
+                          <h3 className="font-black text-sm uppercase tracking-wider text-slate-850 dark:text-zinc-200">
+                            {semTitle}
+                          </h3>
+                          {completeness.isComplete ? (
+                            <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full shrink-0 border border-emerald-100 dark:border-emerald-900/30">
+                              ✓ ครบสาระวิชาพื้นฐานแล้ว
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 rounded-full shrink-0 border border-amber-100 dark:border-amber-900/30">
+                              ⚠️ ขาดวิชา: {completeness.missing.join(", ")}
+                            </span>
+                          )}
+                        </div>
 
                         <div className="space-y-3">
-                          {grades
-                            .filter((g) => g.subjectGroup === group)
-                            .map((g, idx) => {
-                              const globalIdx = grades.findIndex((item) => item.subjectGroup === group && item.semester === g.semester);
-                              const isCodeErr = g.courseCode && !isCoreSubjectCode(g.courseCode);
-                              return (
-                                <div key={g.semester} className="grid grid-cols-12 gap-2 sm:gap-4 items-center">
-                                  <div className="col-span-2 text-center text-xs font-bold text-slate-500 dark:text-zinc-500">
-                                    เทอม {g.semester}
-                                  </div>
-                                  <div className="col-span-3">
-                                    <input
-                                      type="text"
-                                      placeholder="รหัสวิชา"
-                                      value={g.courseCode}
-                                      onChange={(e) => {
-                                        const val = e.target.value.toUpperCase();
-                                        const updated = [...grades];
-                                        updated[globalIdx].courseCode = val;
-                                        setGrades(updated);
-                                      }}
-                                      className={`w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-600 font-mono font-bold ${
-                                        isCodeErr
-                                          ? "border-rose-400 focus:ring-rose-500 bg-rose-50/30 dark:bg-rose-950/20"
-                                          : "border-slate-200 dark:border-zinc-700"
-                                      }`}
-                                    />
-                                    {isCodeErr && (
-                                      <span className="text-[8px] text-rose-500 block text-center leading-none mt-1">
-                                        ตัวที่ 3 ต้องเป็น 1
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="col-span-3">
-                                    <input
-                                      type="number"
-                                      step="0.5"
-                                      min="0.5"
-                                      max="5.0"
-                                      placeholder="นก."
-                                      value={g.credit}
-                                      onChange={(e) => {
-                                        const val = e.target.value;
-                                        const updated = [...grades];
-                                        updated[globalIdx].credit = val !== "" ? parseFloat(val) : "";
-                                        setGrades(updated);
-                                      }}
-                                      className="w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-600 font-mono"
-                                    />
-                                  </div>
-                                  <div className="col-span-4">
-                                    <input
-                                      type="number"
-                                      step="0.5"
-                                      min="0"
-                                      max="4"
-                                      placeholder="เกรด"
-                                      value={g.grade}
-                                      onChange={(e) => {
-                                        const val = e.target.value;
-                                        const updated = [...grades];
-                                        updated[globalIdx].grade = val !== "" ? parseFloat(val) : "";
-                                        setGrades(updated);
-                                      }}
-                                      className="w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-600 font-mono text-sm font-bold text-slate-800 dark:text-white"
-                                    />
-                                  </div>
+                          {/* Table header */}
+                          <div className="grid grid-cols-12 gap-2 sm:gap-4 text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider text-center">
+                            <div className="col-span-4">รหัสวิชา</div>
+                            <div className="col-span-3">หน่วยกิต</div>
+                            <div className="col-span-3">เกรด</div>
+                            <div className="col-span-2"></div>
+                          </div>
+
+                          {semGrades.map((g, idx) => {
+                            const globalIdx = grades.findIndex((item) => item === g);
+                            const isCodeErr = g.courseCode && !isCoreSubjectCode(g.courseCode);
+                            
+                            // Warning conditions: if courseCode is filled but credit or grade is missing
+                            const isCreditMissing = g.courseCode.trim() !== "" && (g.credit === "" || g.credit === null || g.credit === undefined);
+                            const isGradeMissing = g.courseCode.trim() !== "" && (g.grade === "" || g.grade === null || g.grade === undefined);
+
+                            return (
+                              <div key={idx} className="grid grid-cols-12 gap-2 sm:gap-4 items-center">
+                                {/* Course Code Input */}
+                                <div className="col-span-4 relative">
+                                  <input
+                                    type="text"
+                                    placeholder="รหัสวิชา"
+                                    value={g.courseCode}
+                                    onChange={(e) => {
+                                      const val = e.target.value.toUpperCase();
+                                      const updated = [...grades];
+                                      updated[globalIdx].courseCode = val;
+                                      // Dynamically resolve subjectGroup
+                                      if (val.startsWith("ค")) updated[globalIdx].subjectGroup = "math";
+                                      else if (val.startsWith("ว")) updated[globalIdx].subjectGroup = "science";
+                                      else if (val.startsWith("อ")) updated[globalIdx].subjectGroup = "english";
+                                      setGrades(updated);
+                                    }}
+                                    className={`w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-600 font-mono font-bold ${
+                                      isCodeErr
+                                        ? "border-rose-450 border-rose-500/80 dark:border-rose-900 bg-rose-50/10 dark:bg-rose-950/10 text-rose-600 focus:ring-rose-500"
+                                        : "border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200"
+                                    }`}
+                                  />
+                                  {isCodeErr && (
+                                    <span className="text-[8px] text-rose-500 block text-center leading-none mt-1">
+                                      ตัวที่ 3 ต้องเป็นเลข 1
+                                    </span>
+                                  )}
                                 </div>
-                              );
-                            })}
+
+                                {/* Credit Dropdown */}
+                                <div className="col-span-3">
+                                  <select
+                                    value={g.credit}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      const updated = [...grades];
+                                      updated[globalIdx].credit = val !== "" ? parseFloat(val) : "";
+                                      setGrades(updated);
+                                    }}
+                                    className={`w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-600 font-mono ${
+                                      isCreditMissing
+                                        ? "border-rose-450 border-rose-500/80 dark:border-rose-900 bg-rose-50/10 dark:bg-rose-950/10 text-rose-600 focus:ring-rose-500"
+                                        : "border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200"
+                                    }`}
+                                  >
+                                    <option value="">หน่วยกิต</option>
+                                    {[0.5, 1.0, 1.5, 2.0, 2.5, 3.0].map((c) => (
+                                      <option key={c} value={c}>{c.toFixed(1)}</option>
+                                    ))}
+                                  </select>
+                                  {isCreditMissing && (
+                                    <span className="text-[8px] text-rose-500 block text-center leading-none mt-1 animate-pulse font-semibold">
+                                      ⚠️ เลือกหน่วยกิต
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Grade Dropdown */}
+                                <div className="col-span-3">
+                                  <select
+                                    value={g.grade}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      const updated = [...grades];
+                                      updated[globalIdx].grade = val !== "" ? parseFloat(val) : "";
+                                      setGrades(updated);
+                                    }}
+                                    className={`w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-600 font-mono font-bold ${
+                                      isGradeMissing
+                                        ? "border-rose-450 border-rose-500/80 dark:border-rose-900 bg-rose-50/10 dark:bg-rose-950/10 text-rose-600 focus:ring-rose-500"
+                                        : "border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200"
+                                    }`}
+                                  >
+                                    <option value="">เกรด</option>
+                                    {[0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0].map((gr) => (
+                                      <option key={gr} value={gr}>{gr.toFixed(1)}</option>
+                                    ))}
+                                  </select>
+                                  {isGradeMissing && (
+                                    <span className="text-[8px] text-rose-500 block text-center leading-none mt-1 animate-pulse font-semibold">
+                                      ⚠️ เลือกเกรด
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Remove Button */}
+                                <div className="col-span-2 text-center">
+                                  {semGrades.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => removeGradeRow(globalIdx)}
+                                      className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors inline-flex justify-center items-center"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Add Row Button */}
+                        <div className="pt-2">
+                          <button
+                            type="button"
+                            onClick={() => addGradeRow(semNum)}
+                            className="flex items-center gap-1.5 text-[10px] sm:text-xs font-black text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors uppercase tracking-wider bg-blue-50/50 hover:bg-blue-50 dark:bg-zinc-800/40 dark:hover:bg-zinc-850 px-3 py-1.5 rounded-lg border border-blue-100/50 dark:border-zinc-750"
+                          >
+                            <span>+ เพิ่มรายวิชาบังคับพื้นฐาน</span>
+                          </button>
                         </div>
                       </div>
                     );
@@ -1273,7 +1581,7 @@ export default function ApplyPage() {
                         ))}
                       </ul>
                     </div>
-                  ) : clientGpas.mathGpa > 0 && clientGpas.scienceGpa > 0 && clientGpas.englishGpa > 0 ? (
+                  ) : (isGradesFormFilled && !hasCourseCodeErrors && clientGpas.isEligible && clientGpas.mathGpa > 0 && clientGpas.scienceGpa > 0 && clientGpas.englishGpa > 0) ? (
                     <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-950/50 rounded-2xl p-4 text-[10px] sm:text-xs text-emerald-600 dark:text-emerald-400 flex gap-2">
                       <Check className="h-4 w-4 shrink-0 mt-0.5" />
                       <div>
@@ -1307,34 +1615,83 @@ export default function ApplyPage() {
                   const existing = attachmentsList[slot.key as keyof typeof attachmentsList];
                   return (
                     <div key={slot.key} className="border-2 border-dashed border-slate-200 dark:border-zinc-800 rounded-3xl p-6 flex flex-col items-center text-center justify-between min-h-[220px] bg-slate-50/20 hover:bg-slate-50/50 dark:hover:bg-zinc-900/30 transition-all">
-                      <div className="flex flex-col items-center space-y-2">
-                        <UploadCloud className="h-10 w-10 text-slate-400" />
-                        <span className="text-sm font-bold text-slate-800 dark:text-white">{slot.label}</span>
-                      </div>
-
-                      {existing ? (
-                        <div className="mt-4 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-950/30 rounded-xl w-full flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 overflow-hidden">
-                            <span className="p-1.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-600 rounded-lg shrink-0">
-                              <Check className="h-3.5 w-3.5" />
-                            </span>
-                            <span className="text-[10px] font-bold text-slate-700 dark:text-zinc-300 truncate text-left">
-                              {existing.originalName}
+                      {/* Thumbnail Preview */}
+                      {existing && previewUrls[slot.key] ? (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewModal({
+                            url: previewUrls[slot.key],
+                            label: slot.label,
+                            mimeType: existing.mimeType || (existing.originalName?.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+                          })}
+                          className="relative group w-full aspect-[4/3] rounded-2xl overflow-hidden border border-slate-200/60 dark:border-zinc-700/60 bg-slate-100 dark:bg-zinc-800 cursor-pointer transition-all hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700"
+                        >
+                          {(existing.mimeType || "").startsWith("image") || /\.(png|jpe?g)$/i.test(existing.originalName || "") ? (
+                            <img
+                              src={previewUrls[slot.key]}
+                              alt={slot.label}
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-400 dark:text-zinc-500">
+                              <FileText className="h-10 w-10" />
+                              <span className="text-[10px] font-bold">PDF</span>
+                            </div>
+                          )}
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center">
+                            <span className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 dark:bg-zinc-900/90 text-slate-800 dark:text-white text-[10px] font-bold py-1.5 px-3 rounded-full flex items-center gap-1 shadow-lg backdrop-blur-sm">
+                              <Eye className="h-3 w-3" />
+                              ดูตัวอย่าง
                             </span>
                           </div>
-                          
-                          <label className="text-[10px] font-bold text-blue-600 hover:text-blue-700 underline cursor-pointer shrink-0">
-                            แก้ไข
-                            <input
-                              type="file"
-                              accept="image/png, image/jpeg, image/jpg, application/pdf"
-                              onChange={(e) => handleFileUpload(e, slot.type as any)}
-                              className="hidden"
-                            />
-                          </label>
+                        </button>
+                      ) : (
+                        <div className="flex flex-col items-center space-y-2">
+                          <UploadCloud className="h-10 w-10 text-slate-400" />
+                          <span className="text-sm font-bold text-slate-800 dark:text-white">{slot.label}</span>
+                        </div>
+                      )}
+
+                      {existing ? (
+                        <div className="mt-3 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-950/30 rounded-xl w-full space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 overflow-hidden">
+                              <span className="p-1.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-600 rounded-lg shrink-0">
+                                <Check className="h-3.5 w-3.5" />
+                              </span>
+                              <span className="text-[10px] font-bold text-slate-700 dark:text-zinc-300 truncate text-left">
+                                {existing.originalName}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {previewUrls[slot.key] && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewModal({
+                                    url: previewUrls[slot.key],
+                                    label: slot.label,
+                                    mimeType: existing.mimeType || (existing.originalName?.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+                                  })}
+                                  className="text-[10px] font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 underline cursor-pointer"
+                                >
+                                  ดูไฟล์
+                                </button>
+                              )}
+                              <label className="text-[10px] font-bold text-blue-600 hover:text-blue-700 underline cursor-pointer">
+                                แก้ไข
+                                <input
+                                  type="file"
+                                  accept="image/png, image/jpeg, image/jpg, application/pdf"
+                                  onChange={(e) => handleFileUpload(e, slot.type as any)}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
+                          </div>
                         </div>
                       ) : (
                         <div className="mt-4">
+                          <span className="text-sm font-bold text-slate-800 dark:text-white block mb-2">{slot.label}</span>
                           <label className="py-2 px-5 bg-blue-600 hover:bg-blue-700 hover:shadow-xs text-white text-xs font-bold rounded-xl transition-all cursor-pointer inline-block">
                             เลือกไฟล์รูป/PDF
                             <input
@@ -1541,7 +1898,52 @@ export default function ApplyPage() {
             ) : null}
           </div>
         </div>
-      </main>
+        </main>
+      </div>
+
+      {/* Fullscreen Preview Modal */}
+      {previewModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+          onClick={() => setPreviewModal(null)}
+        >
+          <div
+            className="relative bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-slate-200/60 dark:border-zinc-800 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-zinc-800">
+              <h3 className="text-sm font-black text-slate-800 dark:text-white truncate">
+                {previewModal.label}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPreviewModal(null)}
+                className="p-2 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-xl transition-colors text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-auto flex items-center justify-center p-4 bg-slate-50/50 dark:bg-zinc-950/50">
+              {previewModal.mimeType === "application/pdf" ? (
+                <iframe
+                  src={previewModal.url}
+                  className="w-full h-[75vh] rounded-xl border border-slate-200 dark:border-zinc-700"
+                  title={previewModal.label}
+                />
+              ) : (
+                <img
+                  src={previewModal.url}
+                  alt={previewModal.label}
+                  className="max-w-full max-h-[75vh] object-contain rounded-xl shadow-lg"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

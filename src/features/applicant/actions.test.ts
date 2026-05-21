@@ -158,7 +158,7 @@ describe("Applicant Actions", () => {
       schoolName: "โรงเรียนอนุบาล",
       schoolProvince: "นครศรีธรรมราช",
       gpax: 3.85,
-      grades: generateMockGrades(3.8, 1.5),
+      grades: generateMockGrades(3.5, 1.5),
     };
 
     it("saves new application successfully inside a transaction", async () => {
