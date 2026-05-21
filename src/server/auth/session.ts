@@ -5,13 +5,16 @@ import { env } from "@/server/env";
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
 
+/** 24 hours — enough time to complete the multi-step form */
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24;
+
+const COOKIE_NAME =
+  process.env.NODE_ENV === "production" ? "__Host-dpst_session" : "dpst_session";
+
 function getKey(): Buffer {
   return crypto.createHash("sha256").update(env.SESSION_SECRET).digest();
 }
 
-/**
- * Encrypts a text payload using AES-256-GCM
- */
 export function encrypt(text: string): string {
   const iv = crypto.randomBytes(IV_LENGTH);
   const key = getKey();
@@ -29,9 +32,6 @@ export function encrypt(text: string): string {
   });
 }
 
-/**
- * Decrypts an encrypted payload using AES-256-GCM
- */
 export function decrypt(encryptedJson: string): string {
   try {
     const { i, t, e } = JSON.parse(encryptedJson);
@@ -50,43 +50,48 @@ export function decrypt(encryptedJson: string): string {
   }
 }
 
-/**
- * Sets a secure, httpOnly, sameSite session cookie for the logged-in student
- */
+function sessionCookieOptions() {
+  const isProd = process.env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: "strict" as const,
+    path: "/",
+    maxAge: SESSION_MAX_AGE_SECONDS,
+    priority: "high" as const,
+  };
+}
+
 export async function setSession(payload: { nationalId: string }) {
   const token = encrypt(JSON.stringify(payload));
   const cookieStore = await cookies();
-  cookieStore.set("dpst_session", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    maxAge: 60 * 60 * 2, // 2 hours
-    path: "/",
-  });
+  cookieStore.set(COOKIE_NAME, token, sessionCookieOptions());
 }
 
-/**
- * Retrieves the currently active session decrypted payload
- */
+/** Extends session lifetime after activity (login, draft save, etc.) */
+export async function refreshSession(payload: { nationalId: string }) {
+  await setSession(payload);
+}
+
 export async function getSession(): Promise<{ nationalId: string } | null> {
   try {
     const cookieStore = await cookies();
-    const token = cookieStore.get("dpst_session")?.value;
+    const token = cookieStore.get(COOKIE_NAME)?.value;
     if (!token) return null;
     const decrypted = decrypt(token);
-    return JSON.parse(decrypted);
+    const parsed = JSON.parse(decrypted) as { nationalId?: string };
+    if (!parsed.nationalId || typeof parsed.nationalId !== "string") return null;
+    return { nationalId: parsed.nationalId };
   } catch {
     return null;
   }
 }
 
-/**
- * Destroys the active session cookie
- */
 export async function destroySession() {
   const cookieStore = await cookies();
-  cookieStore.delete("dpst_session");
+  cookieStore.delete(COOKIE_NAME);
 }
+
 export async function isApplicantLoggedIn(): Promise<boolean> {
   const session = await getSession();
   return session !== null;

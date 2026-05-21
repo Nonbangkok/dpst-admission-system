@@ -1,0 +1,57 @@
+@reference "../app/globals.css";
+
+.loginPage {
+  @apply min-h-screen bg-linear-to-b from-slate-50 to-slate-100 dark:from-zinc-950 dark:to-zinc-900 font-sans flex items-center justify-center p-4;
+}
+
+.wizardPage {
+  @apply min-h-screen bg-slate-50 dark:bg-zinc-950 dark:text-zinc-100 font-sans flex pb-24 lg:pb-0;
+}
+
+.sidebar {
+  @apply hidden lg:flex flex-col w-72 shrink-0 fixed inset-y-0 left-0 z-50 bg-white dark:bg-zinc-900 border-r border-slate-200/50 dark:border-zinc-800/80 shadow-xs;
+}
+
+.sidebarHeader {
+  @apply p-6 border-b border-slate-100 dark:border-zinc-800 shrink-0;
+}
+
+.sidebarNav {
+  @apply flex-1 overflow-y-auto px-4 py-6 flex flex-col;
+}
+
+.sidebarFooter {
+  @apply p-4 border-t border-slate-100 dark:border-zinc-800 shrink-0;
+}
+
+.mainArea {
+  @apply flex-1 flex flex-col min-w-0 lg:ml-72;
+}
+
+.mobileHeader {
+  @apply lg:hidden sticky top-0 z-40 bg-white dark:bg-zinc-900 border-b border-slate-200/50 dark:border-zinc-800/80 py-3 shadow-xs;
+}
+
+.mobileStepper {
+  @apply lg:hidden w-full px-4 pt-4 pb-2;
+}
+
+.mainContent {
+  @apply flex-1 min-w-0 max-w-5xl mx-auto w-full px-4 py-8 lg:pr-8 lg:pl-8;
+}
+
+.stepConnector {
+  @apply absolute left-[22px] top-[24px] bottom-[24px] w-[2px] bg-slate-200 dark:bg-zinc-800;
+}
+
+.stepConnectorActive {
+  @apply absolute left-[22px] top-[24px] w-[2px] bg-blue-600 transition-all duration-500;
+}
+
+.progressBar {
+  @apply h-2 bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden;
+}
+
+.progressFill {
+  @apply h-full bg-blue-600 rounded-full transition-all duration-500;
+}

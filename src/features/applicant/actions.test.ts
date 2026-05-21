@@ -80,14 +80,39 @@ describe("Applicant Actions", () => {
       expect(res.error).toContain("เลขประจำตัวประชาชนไม่ถูกต้อง");
     });
 
-    it("returns isNew: true if application is not found in database", async () => {
-      // Mock db returns undefined (not found)
-      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(undefined as any);
+    it("returns isNew: true and creates draft if application is not found", async () => {
+      const draftApp = {
+        id: 1,
+        status: "draft",
+        nationalId: "1200100412340",
+        title: "",
+        firstName: "",
+        lastName: "",
+        announcementOrder: 0,
+        gpax: null,
+        mathGpa: null,
+        scienceGpa: null,
+        englishGpa: null,
+        grades: [],
+        attachments: [],
+      };
+
+      vi.mocked(db.query.applications.findFirst)
+        .mockResolvedValueOnce(undefined as any)
+        .mockResolvedValueOnce(undefined as any)
+        .mockResolvedValueOnce(draftApp as any);
+
+      vi.mocked(db.insert).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([{ id: 1, nationalId: "1200100412340", status: "draft" }]),
+        }),
+      } as any);
 
       const res = await loginOrCreateApplication("1200100412340");
       expect(res.success).toBe(true);
       expect(res.isNew).toBe(true);
-      expect(res.application).toBeNull();
+      expect(res.application).toBeDefined();
+      expect(res.application?.nationalId).toBe("1200100412340");
     });
 
     it("loads candidate data and checks locking if application already exists", async () => {

@@ -17,7 +17,7 @@ export function getCourseCodeValidationError(courseCode: string): string | null 
   
   const firstChar = code.charAt(0);
   if (!["ค", "ว", "อ"].includes(firstChar)) {
-    return "ตัวแรกต้องเป็น ค, ว หรือ อ เท่านั้น (ค=คณิต, ว=วิทย์, อ=อังกฤษ)";
+    return "ตัวแรกต้องเป็น ค, ว หรือ อ เท่านั้น";
   }
   
   const digits = Array.from(code).filter((char) => /[0-9]/.test(char));

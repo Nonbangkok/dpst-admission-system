@@ -8,7 +8,66 @@ import {
   calculateAndVerifyGpas,
   validateThaiNationalId,
 } from "./validation";
-import { getSession, setSession, destroySession } from "@/server/auth/session";
+import {
+  getSession,
+  setSession,
+  refreshSession,
+  destroySession,
+} from "@/server/auth/session";
+
+function mapApplicationForClient(app: {
+  grades: { credit: string; grade: string; [key: string]: unknown }[];
+  gpax: string | null;
+  mathGpa: string | null;
+  scienceGpa: string | null;
+  englishGpa: string | null;
+  [key: string]: unknown;
+}) {
+  return {
+    ...app,
+    gpax: app.gpax ? parseFloat(app.gpax) : null,
+    mathGpa: app.mathGpa ? parseFloat(app.mathGpa) : null,
+    scienceGpa: app.scienceGpa ? parseFloat(app.scienceGpa) : null,
+    englishGpa: app.englishGpa ? parseFloat(app.englishGpa) : null,
+    grades: app.grades.map((g) => ({
+      ...g,
+      credit: parseFloat(g.credit),
+      grade: parseFloat(g.grade),
+    })),
+  };
+}
+
+async function findOrCreateDraftApplication(nationalId: string) {
+  let app = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, nationalId),
+  });
+
+  if (!app) {
+    const [created] = await db
+      .insert(applications)
+      .values({
+        nationalId,
+        status: "draft",
+        title: "",
+        firstName: "",
+        lastName: "",
+        announcementOrder: 0,
+        phone: "",
+        guardianPhone: "",
+        addressNo: "",
+        addressSubdistrict: "",
+        addressDistrict: "",
+        addressProvince: "",
+        addressZipcode: "",
+        schoolName: "",
+        schoolProvince: "",
+      })
+      .returning();
+    app = created;
+  }
+
+  return app;
+}
 
 /**
  * Validates and logs in an applicant using their 13-digit National ID.
@@ -31,7 +90,6 @@ export async function loginOrCreateApplication(nationalId: string) {
     },
   });
 
-  // Save/refresh the session cookie
   await setSession({ nationalId });
 
   if (existingApp) {
@@ -40,28 +98,193 @@ export async function loginOrCreateApplication(nationalId: string) {
       success: true,
       isNew: false,
       isLocked,
-      application: {
-        ...existingApp,
-        // Ensure decimal strings from DB are converted to numbers for client usage
-        gpax: existingApp.gpax ? parseFloat(existingApp.gpax) : null,
-        mathGpa: existingApp.mathGpa ? parseFloat(existingApp.mathGpa) : null,
-        scienceGpa: existingApp.scienceGpa ? parseFloat(existingApp.scienceGpa) : null,
-        englishGpa: existingApp.englishGpa ? parseFloat(existingApp.englishGpa) : null,
-        grades: existingApp.grades.map((g) => ({
-          ...g,
-          credit: parseFloat(g.credit),
-          grade: parseFloat(g.grade),
-        })),
-      },
+      application: mapApplicationForClient(existingApp),
     };
   }
+
+  // Pre-create draft row so uploads & auto-save work immediately for new applicants
+  const draft = await findOrCreateDraftApplication(nationalId);
+  const draftWithRelations = await db.query.applications.findFirst({
+    where: eq(applications.id, draft.id),
+    with: { grades: true, attachments: true },
+  });
 
   return {
     success: true,
     isNew: true,
     isLocked: false,
-    application: null,
+    application: draftWithRelations
+      ? mapApplicationForClient(draftWithRelations)
+      : null,
   };
+}
+
+/**
+ * Restores applicant session from httpOnly cookie (survives page refresh).
+ */
+export async function restoreApplicantSession() {
+  const session = await getSession();
+  if (!session) {
+    return { success: false as const, loggedIn: false as const };
+  }
+
+  await refreshSession({ nationalId: session.nationalId });
+
+  const existingApp = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, session.nationalId),
+    with: { grades: true, attachments: true },
+  });
+
+  if (!existingApp) {
+    return {
+      success: true as const,
+      loggedIn: true as const,
+      nationalId: session.nationalId,
+      isLocked: false,
+      application: null,
+    };
+  }
+
+  const isLocked = ["frozen", "ranked", "exported"].includes(existingApp.status);
+
+  return {
+    success: true as const,
+    loggedIn: true as const,
+    nationalId: session.nationalId,
+    isLocked,
+    application: mapApplicationForClient(existingApp),
+  };
+}
+
+export type SaveDraftInput = {
+  step?: number;
+  personal?: {
+    title?: string;
+    firstName?: string;
+    lastName?: string;
+    announcementOrder?: string | number;
+  };
+  contactAddress?: Record<string, string | undefined>;
+  school?: { schoolName?: string; schoolProvince?: string };
+  gpaxInput?: string;
+  grades?: Array<{
+    semester: number;
+    courseCode?: string;
+    credit?: number | string;
+    grade?: number | string;
+    subjectGroup?: string;
+    courseName?: string;
+  }>;
+};
+
+/**
+ * Persists in-progress form data as draft (no full validation). Survives refresh.
+ */
+export async function saveApplicationDraft(input: SaveDraftInput) {
+  const session = await getSession();
+  if (!session) {
+    return { success: false, error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง" };
+  }
+
+  try {
+    const app = await findOrCreateDraftApplication(session.nationalId);
+
+    if (["frozen", "ranked", "exported"].includes(app.status)) {
+      return { success: false, error: "ใบสมัครถูกล็อกแล้ว ไม่สามารถบันทึกแบบร่างได้" };
+    }
+
+    const patch: Record<string, unknown> = {
+      status: app.status === "submitted" || app.status === "approved" || app.status === "rejected"
+        ? app.status
+        : "draft",
+      updatedAt: new Date(),
+    };
+
+    if (input.personal) {
+      if (input.personal.title !== undefined) patch.title = input.personal.title;
+      if (input.personal.firstName) patch.firstName = input.personal.firstName;
+      if (input.personal.lastName) patch.lastName = input.personal.lastName;
+      if (input.personal.announcementOrder) {
+        const order =
+          typeof input.personal.announcementOrder === "string"
+            ? parseInt(input.personal.announcementOrder, 10)
+            : input.personal.announcementOrder;
+        if (!isNaN(order) && order > 0) patch.announcementOrder = order;
+      }
+    }
+
+    if (input.contactAddress) {
+      const c = input.contactAddress;
+      if (c.email !== undefined) patch.email = c.email || null;
+      if (c.phone) patch.phone = c.phone;
+      if (c.guardianPhone) patch.guardianPhone = c.guardianPhone;
+      if (c.addressNo) patch.addressNo = c.addressNo;
+      if (c.addressMoo !== undefined) patch.addressMoo = c.addressMoo || null;
+      if (c.addressSoi !== undefined) patch.addressSoi = c.addressSoi || null;
+      if (c.addressRoad !== undefined) patch.addressRoad = c.addressRoad || null;
+      if (c.addressSubdistrict) patch.addressSubdistrict = c.addressSubdistrict;
+      if (c.addressDistrict) patch.addressDistrict = c.addressDistrict;
+      if (c.addressProvince) patch.addressProvince = c.addressProvince;
+      if (c.addressZipcode) patch.addressZipcode = c.addressZipcode;
+    }
+
+    if (input.school) {
+      if (input.school.schoolName) patch.schoolName = input.school.schoolName;
+      if (input.school.schoolProvince) patch.schoolProvince = input.school.schoolProvince;
+    }
+
+    if (input.gpaxInput && input.gpaxInput !== "" && !isNaN(parseFloat(input.gpaxInput))) {
+      patch.gpax = parseFloat(input.gpaxInput).toFixed(2);
+    }
+
+    await db
+      .update(applications)
+      .set(patch as typeof applications.$inferInsert)
+      .where(eq(applications.id, app.id));
+
+    if (input.grades && input.grades.length > 0) {
+      const gradeValues = input.grades
+        .filter((g) => (g.courseCode || "").trim() !== "")
+        .map((g) => {
+          const courseCode = (g.courseCode || "").trim().toUpperCase();
+          const firstChar = courseCode.charAt(0);
+          let subjectGroup = g.subjectGroup || "math";
+          let courseName = g.courseName || `วิชาพื้นฐาน (${courseCode})`;
+          if (firstChar === "ค") {
+            subjectGroup = "math";
+            courseName = `วิชาคณิตศาสตร์พื้นฐาน (${courseCode})`;
+          } else if (firstChar === "ว") {
+            subjectGroup = "science";
+            courseName = `วิชาวิทยาศาสตร์พื้นฐาน (${courseCode})`;
+          } else if (firstChar === "อ") {
+            subjectGroup = "english";
+            courseName = `วิชาภาษาอังกฤษพื้นฐาน (${courseCode})`;
+          }
+
+          return {
+            applicationId: app.id,
+            subjectGroup: subjectGroup as "math" | "science" | "english",
+            semester: typeof g.semester === "string" ? parseInt(g.semester, 10) : g.semester,
+            courseCode,
+            courseName,
+            credit: String(g.credit !== "" && g.credit != null ? g.credit : 0),
+            grade: String(g.grade !== "" && g.grade != null ? g.grade : 0),
+          };
+        });
+
+      if (gradeValues.length > 0) {
+        await db.delete(courseGrades).where(eq(courseGrades.applicationId, app.id));
+        await db.insert(courseGrades).values(gradeValues);
+      }
+    }
+
+    await refreshSession({ nationalId: session.nationalId });
+
+    return { success: true, savedAt: new Date().toISOString() };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "บันทึกแบบร่างไม่สำเร็จ";
+    return { success: false, error: message };
+  }
 }
 
 /**
