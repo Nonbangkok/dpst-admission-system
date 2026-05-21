@@ -260,6 +260,11 @@ function StatusContent() {
                   )}
                 </button>
               </div>
+              {nationalId.length === 13 && !isValidId && (
+                <p className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400 animate-in fade-in duration-200">
+                  เลขประจำตัวประชาชนไม่ถูกต้องตามหลักการคำนวณ กรุณากรอกเลขให้ถูกต้อง
+                </p>
+              )}
             </div>
 
             {errorMsg && (

@@ -43,13 +43,34 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "รองรับเฉพาะไฟล์รูปภาพ (PNG, JPG, JPEG) และ PDF เท่านั้น" }, { status: 400 });
     }
 
-    // Fetch the applicant record matching session
-    const app = await db.query.applications.findFirst({
+    // Fetch the applicant record matching session, or create a draft if new
+    let app = await db.query.applications.findFirst({
       where: eq(applications.nationalId, session.nationalId),
     });
 
     if (!app) {
-      return NextResponse.json({ error: "ไม่พบข้อมูลใบสมัครของคุณ กรุณากรอกแบบฟอร์มข้อมูลส่วนตัวก่อนอัปโหลดไฟล์" }, { status: 404 });
+      // Auto-create a minimal draft record so attachments have a valid applicationId
+      const [created] = await db
+        .insert(applications)
+        .values({
+          nationalId: session.nationalId,
+          status: "draft",
+          title: "",
+          firstName: "",
+          lastName: "",
+          announcementOrder: 0,
+          phone: "",
+          guardianPhone: "",
+          addressNo: "",
+          addressSubdistrict: "",
+          addressDistrict: "",
+          addressProvince: "",
+          addressZipcode: "",
+          schoolName: "",
+          schoolProvince: "",
+        })
+        .returning();
+      app = created;
     }
 
     // Ensure application is not locked

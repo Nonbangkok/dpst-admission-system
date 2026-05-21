@@ -134,8 +134,8 @@ export async function submitOrUpdateApplication(input: any) {
 
         appId = existing.id;
 
-        // Determine next status: If currently "rejected", we change it back to "submitted" upon edit
-        const nextStatus = existing.status === "rejected" ? "submitted" : existing.status;
+        // Determine next status: draft/rejected -> submitted on save
+        const nextStatus = (existing.status === "rejected" || existing.status === "draft") ? "submitted" : existing.status;
 
         // Update main application record
         await tx
@@ -163,6 +163,8 @@ export async function submitOrUpdateApplication(input: any) {
             mathGpa: gpaResult.mathGpa.toString(),
             scienceGpa: gpaResult.scienceGpa.toString(),
             englishGpa: gpaResult.englishGpa.toString(),
+            submittedAt: (existing.status === "draft" || existing.status === "rejected") ? new Date() : undefined,
+            rejectionReason: existing.status === "rejected" ? null : undefined,
             updatedAt: new Date(),
           })
           .where(eq(applications.id, appId));

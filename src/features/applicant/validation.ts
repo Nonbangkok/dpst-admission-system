@@ -45,8 +45,8 @@ export const applicationFormSchema = z.object({
   announcementOrder: z.number().int().positive("ลำดับประกาศรอบแรกต้องมากกว่าศูนย์"),
   
   email: z.string().email("อีเมลไม่ถูกต้อง").optional().or(z.literal("")),
-  phone: z.string().min(9, "เบอร์โทรศัพท์ผู้สมัครไม่ถูกต้อง").max(20),
-  guardianPhone: z.string().min(9, "เบอร์โทรศัพท์ผู้ปกครองไม่ถูกต้อง").max(20),
+  phone: z.string().min(9, "เบอร์โทรศัพท์ผู้สมัครไม่ถูกต้อง").max(10, "เบอร์โทรศัพท์ผู้สมัครยาวเกินไป (ไม่เกิน 10 หลัก)"),
+  guardianPhone: z.string().min(9, "เบอร์โทรศัพท์ผู้ปกครองไม่ถูกต้อง").max(10, "เบอร์โทรศัพท์ผู้ปกครองยาวเกินไป (ไม่เกิน 10 หลัก)"),
   
   addressNo: z.string().min(1, "กรุณากรอกบ้านเลขที่"),
   addressMoo: z.string().optional().default(""),

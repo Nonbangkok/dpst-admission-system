@@ -26,6 +26,7 @@ import {
 } from "@/features/applicant/actions";
 import { calculateWeightedAverage, roundHalfUpToTwoDecimals } from "@/features/ranking/grades";
 import { isCoreSubjectCode } from "@/features/applicant/course-code";
+import { SCHOOL_LIST } from "@/features/applicant/schools";
 
 // Checksum validator for client side
 function isClientValidNationalId(id: string): boolean {
@@ -69,6 +70,10 @@ export default function ApplyPage() {
   const [loading, setLoading] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Track which fields user has interacted with for inline validation
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const markTouched = (field: string) => setTouched((prev) => ({ ...prev, [field]: true }));
 
   // 2. Form Data States
   const [personal, setPersonal] = useState({
@@ -114,6 +119,17 @@ export default function ApplyPage() {
   });
 
   const [consentChecked, setConsentChecked] = useState<boolean>(false);
+
+  // Thai Address Autocomplete Database (Lazy loaded when Step 2 is active)
+  const [addressDb, setAddressDb] = useState<[string, string, string, string][]>([]);
+  useEffect(() => {
+    if (step === 2 && addressDb.length === 0) {
+      fetch("/data/addresses.json")
+        .then((res) => res.json())
+        .then((data) => setAddressDb(data))
+        .catch((err) => console.error("Error loading address database", err));
+    }
+  }, [step, addressDb]);
 
   // 3. GPA Calculations on Client Side
   const clientGpas = useMemo(() => {
@@ -170,6 +186,139 @@ export default function ApplyPage() {
   const isValidNationalId = useMemo(() => {
     return isClientValidNationalId(nationalIdInput);
   }, [nationalIdInput]);
+
+  // Real-time school suggestions limited to 10 closest matches
+  const schoolSuggestions = useMemo(() => {
+    const query = (school.schoolName || "").trim().toLowerCase();
+    if (!query) {
+      return SCHOOL_LIST.slice(0, 10);
+    }
+    const matches = SCHOOL_LIST.filter((sch) =>
+      sch.name.toLowerCase().includes(query)
+    );
+    matches.sort((a, b) => {
+      const aLower = a.name.toLowerCase();
+      const bLower = b.name.toLowerCase();
+      const aIndex = aLower.indexOf(query);
+      const bIndex = bLower.indexOf(query);
+      
+      // Prioritize starting with query
+      if (aIndex === 0 && bIndex !== 0) return -1;
+      if (bIndex === 0 && aIndex !== 0) return 1;
+      
+      // Prioritize shorter names
+      if (a.name.length !== b.name.length) {
+        return a.name.length - b.name.length;
+      }
+      return aIndex - bIndex;
+    });
+    return matches.slice(0, 10);
+  }, [school.schoolName]);
+
+  // Unique provinces derived from SCHOOL_LIST for province autocomplete
+  const uniqueProvinces = useMemo(() => {
+    return Array.from(new Set(SCHOOL_LIST.map((s) => s.province))).sort((a, b) =>
+      a.localeCompare(b, "th")
+    );
+  }, []);
+
+  // Filtered subdistrict suggestions
+  const subdistrictSuggestions = useMemo(() => {
+    const query = (contactAddress.addressSubdistrict || "").trim();
+    if (!query || addressDb.length === 0) return [];
+    const matches = addressDb.filter((row) => row[0].includes(query));
+    return matches.slice(0, 10);
+  }, [contactAddress.addressSubdistrict, addressDb]);
+
+  // Filtered district suggestions
+  const districtSuggestions = useMemo(() => {
+    const query = (contactAddress.addressDistrict || "").trim();
+    if (!query || addressDb.length === 0) return [];
+    const matches = addressDb.filter((row) => row[1].includes(query));
+    const seen = new Set<string>();
+    const uniqueMatches: typeof addressDb = [];
+    for (const row of matches) {
+      const key = `${row[1]}-${row[2]}-${row[3]}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueMatches.push(row);
+      }
+      if (uniqueMatches.length >= 10) break;
+    }
+    return uniqueMatches;
+  }, [contactAddress.addressDistrict, addressDb]);
+
+  // Filtered zipcode suggestions
+  const zipcodeSuggestions = useMemo(() => {
+    const query = (contactAddress.addressZipcode || "").trim();
+    if (!query || addressDb.length === 0) return [];
+    const matches = addressDb.filter((row) => row[3].startsWith(query));
+    const seen = new Set<string>();
+    const uniqueMatches: typeof addressDb = [];
+    for (const row of matches) {
+      const key = `${row[0]}-${row[1]}-${row[2]}-${row[3]}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueMatches.push(row);
+      }
+      if (uniqueMatches.length >= 10) break;
+    }
+    return uniqueMatches;
+  }, [contactAddress.addressZipcode, addressDb]);
+
+  // Unique provinces list for province autocomplete
+  const uniqueContactProvinces = useMemo(() => {
+    if (addressDb.length === 0) return [];
+    return Array.from(new Set(addressDb.map((row) => row[2]))).sort((a, b) =>
+      a.localeCompare(b, "th")
+    );
+  }, [addressDb]);
+
+  // Per-field inline validation errors
+  const fieldErrors = useMemo(() => {
+    const e: Record<string, string> = {};
+    if (!personal.title) e.title = "กรุณาเลือกคำนำหน้านาม";
+    if (!personal.firstName) e.firstName = "กรุณากรอกชื่อจริง";
+    if (!personal.lastName) e.lastName = "กรุณากรอกนามสกุล";
+    if (!personal.announcementOrder) e.announcementOrder = "กรุณากรอกลำดับประกาศ";
+    else if (parseInt(personal.announcementOrder, 10) <= 0) e.announcementOrder = "ลำดับประกาศต้องมากกว่า 0";
+    if (!contactAddress.phone) e.phone = "กรุณากรอกเบอร์โทรศัพท์ผู้สมัคร";
+    else if (contactAddress.phone.length < 9) e.phone = "เบอร์โทรศัพท์ผู้สมัครไม่ถูกต้อง";
+    else if (contactAddress.phone.length > 10) e.phone = "เบอร์โทรศัพท์ผู้สมัครยาวเกินไป (ไม่เกิน 10 หลัก)";
+    if (!contactAddress.guardianPhone) e.guardianPhone = "กรุณากรอกเบอร์โทรศัพท์ผู้ปกครอง";
+    else if (contactAddress.guardianPhone.length < 9) e.guardianPhone = "เบอร์โทรศัพท์ผู้ปกครองไม่ถูกต้อง";
+    else if (contactAddress.guardianPhone.length > 10) e.guardianPhone = "เบอร์โทรศัพท์ผู้ปกครองยาวเกินไป (ไม่เกิน 10 หลัก)";
+    if (contactAddress.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactAddress.email)) e.email = "อีเมลไม่ถูกต้อง";
+    if (!contactAddress.addressNo) e.addressNo = "กรุณากรอกบ้านเลขที่";
+    if (!contactAddress.addressSubdistrict) e.addressSubdistrict = "กรุณากรอกตำบล/แขวง";
+    if (!contactAddress.addressDistrict) e.addressDistrict = "กรุณากรอกอำเภอ/เขต";
+    if (!contactAddress.addressProvince) e.addressProvince = "กรุณากรอกจังหวัด";
+    if (!contactAddress.addressZipcode) e.addressZipcode = "กรุณากรอกรหัสไปรษณีย์";
+    else if (contactAddress.addressZipcode.length !== 5) e.addressZipcode = "รหัสไปรษณีย์ต้องมี 5 หลัก";
+    if (!school.schoolName) e.schoolName = "กรุณากรอกชื่อโรงเรียน";
+    if (!school.schoolProvince) e.schoolProvince = "กรุณากรอกจังหวัดของโรงเรียน";
+    if (!gpaxInput) e.gpax = "กรุณากรอก GPAX";
+    else if (isNaN(parseFloat(gpaxInput))) e.gpax = "GPAX ไม่ถูกต้อง";
+    else if (parseFloat(gpaxInput) < 3.00) e.gpax = "เกรดเฉลี่ยสะสมรวม (GPAX) ต้องไม่ต่ำกว่า 3.00";
+    else if (parseFloat(gpaxInput) > 4.00) e.gpax = "GPAX สูงสุดคือ 4.00";
+    return e;
+  }, [personal, contactAddress, school, gpaxInput]);
+
+  // Inline error message renderer
+  const FieldError = ({ name }: { name: string }) => {
+    if (!touched[name] || !fieldErrors[name]) return null;
+    return (
+      <p className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 animate-in fade-in duration-200">
+        {fieldErrors[name]}
+      </p>
+    );
+  };
+
+  // Helper for conditional border styling
+  const fieldBorder = (name: string) =>
+    touched[name] && fieldErrors[name]
+      ? "border-rose-300 dark:border-rose-800"
+      : "border-slate-200 dark:border-zinc-700";
 
   // 4. Onboarding / Search Action
   const handleLogin = async (e: React.FormEvent) => {
@@ -436,6 +585,11 @@ export default function ApplyPage() {
                   </div>
                 )}
               </div>
+              {nationalIdInput.length === 13 && !isValidNationalId && (
+                <p className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400 animate-in fade-in duration-200">
+                  กรุณากรอกเลขประจำตัวประชาชนให้ถูกต้อง
+                </p>
+              )}
             </div>
 
             {errorMsg && (
@@ -580,7 +734,8 @@ export default function ApplyPage() {
                   <select
                     value={personal.title}
                     onChange={(e) => setPersonal((prev) => ({ ...prev, title: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('title')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('title')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   >
                     <option value="">เลือกคำนำหน้า</option>
                     <option value="เด็กชาย">เด็กชาย</option>
@@ -588,6 +743,7 @@ export default function ApplyPage() {
                     <option value="นาย">นาย</option>
                     <option value="นางสาว">นางสาว</option>
                   </select>
+                  <FieldError name="title" />
                 </div>
 
                 <div>
@@ -600,8 +756,10 @@ export default function ApplyPage() {
                     placeholder="ระบุลำดับรายชื่อที่ได้ประกาศ"
                     value={personal.announcementOrder}
                     onChange={(e) => setPersonal((prev) => ({ ...prev, announcementOrder: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('announcementOrder')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('announcementOrder')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <FieldError name="announcementOrder" />
                   <span className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1.5 block leading-normal">
                     * สำคัญมาก: ใช้สำหรับเทียบเคียงตรวจสอบสิทธิ์การจับคู่กับคะแนนสอบรอบแรก
                   </span>
@@ -616,8 +774,10 @@ export default function ApplyPage() {
                     placeholder="กรอกชื่อจริง"
                     value={personal.firstName}
                     onChange={(e) => setPersonal((prev) => ({ ...prev, firstName: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('firstName')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('firstName')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <FieldError name="firstName" />
                 </div>
 
                 <div>
@@ -629,8 +789,10 @@ export default function ApplyPage() {
                     placeholder="กรอกนามสกุล"
                     value={personal.lastName}
                     onChange={(e) => setPersonal((prev) => ({ ...prev, lastName: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('lastName')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('lastName')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <FieldError name="lastName" />
                 </div>
               </div>
             </div>
@@ -649,11 +811,14 @@ export default function ApplyPage() {
                   </label>
                   <input
                     type="text"
+                    maxLength={10}
                     placeholder="กรอกเบอร์โทรศัพท์"
                     value={contactAddress.phone}
                     onChange={(e) => setContactAddress((prev) => ({ ...prev, phone: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('phone')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('phone')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <FieldError name="phone" />
                 </div>
                 <div className="sm:col-span-1">
                   <label className="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-2">
@@ -661,11 +826,14 @@ export default function ApplyPage() {
                   </label>
                   <input
                     type="text"
+                    maxLength={10}
                     placeholder="กรอกเบอร์ผู้ปกครอง"
                     value={contactAddress.guardianPhone}
                     onChange={(e) => setContactAddress((prev) => ({ ...prev, guardianPhone: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('guardianPhone')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('guardianPhone')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <FieldError name="guardianPhone" />
                 </div>
                 <div className="sm:col-span-1">
                   <label className="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-2">
@@ -676,8 +844,10 @@ export default function ApplyPage() {
                     placeholder="กรอกอีเมล"
                     value={contactAddress.email}
                     onChange={(e) => setContactAddress((prev) => ({ ...prev, email: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('email')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('email')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <FieldError name="email" />
                 </div>
               </div>
 
@@ -695,8 +865,10 @@ export default function ApplyPage() {
                     type="text"
                     value={contactAddress.addressNo}
                     onChange={(e) => setContactAddress((prev) => ({ ...prev, addressNo: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('addressNo')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('addressNo')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <FieldError name="addressNo" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-2">
@@ -737,10 +909,34 @@ export default function ApplyPage() {
                   </label>
                   <input
                     type="text"
+                    list="subdistrict-suggestions"
                     value={contactAddress.addressSubdistrict}
-                    onChange={(e) => setContactAddress((prev) => ({ ...prev, addressSubdistrict: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val.includes(" » ")) {
+                        const parts = val.split(" » ");
+                        if (parts.length === 4) {
+                          setContactAddress((prev) => ({
+                            ...prev,
+                            addressSubdistrict: parts[0].trim(),
+                            addressDistrict: parts[1].trim(),
+                            addressProvince: parts[2].trim(),
+                            addressZipcode: parts[3].trim(),
+                          }));
+                          return;
+                        }
+                      }
+                      setContactAddress((prev) => ({ ...prev, addressSubdistrict: val }));
+                    }}
+                    onBlur={() => markTouched('addressSubdistrict')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('addressSubdistrict')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <datalist id="subdistrict-suggestions">
+                    {subdistrictSuggestions.map((row, idx) => (
+                      <option key={idx} value={`${row[0]} » ${row[1]} » ${row[2]} » ${row[3]}`} />
+                    ))}
+                  </datalist>
+                  <FieldError name="addressSubdistrict" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-2">
@@ -748,10 +944,34 @@ export default function ApplyPage() {
                   </label>
                   <input
                     type="text"
+                    list="district-suggestions"
                     value={contactAddress.addressDistrict}
-                    onChange={(e) => setContactAddress((prev) => ({ ...prev, addressDistrict: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val.includes(" » ")) {
+                        const parts = val.split(" » ");
+                        if (parts.length === 4) {
+                          setContactAddress((prev) => ({
+                            ...prev,
+                            addressSubdistrict: parts[0].trim(),
+                            addressDistrict: parts[1].trim(),
+                            addressProvince: parts[2].trim(),
+                            addressZipcode: parts[3].trim(),
+                          }));
+                          return;
+                        }
+                      }
+                      setContactAddress((prev) => ({ ...prev, addressDistrict: val }));
+                    }}
+                    onBlur={() => markTouched('addressDistrict')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('addressDistrict')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <datalist id="district-suggestions">
+                    {districtSuggestions.map((row, idx) => (
+                      <option key={idx} value={`${row[0]} » ${row[1]} » ${row[2]} » ${row[3]}`} />
+                    ))}
+                  </datalist>
+                  <FieldError name="addressDistrict" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-2">
@@ -759,10 +979,18 @@ export default function ApplyPage() {
                   </label>
                   <input
                     type="text"
+                    list="contact-province-suggestions"
                     value={contactAddress.addressProvince}
                     onChange={(e) => setContactAddress((prev) => ({ ...prev, addressProvince: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('addressProvince')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('addressProvince')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <datalist id="contact-province-suggestions">
+                    {uniqueContactProvinces.map((prov) => (
+                      <option key={prov} value={prov} />
+                    ))}
+                  </datalist>
+                  <FieldError name="addressProvince" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-2">
@@ -771,10 +999,34 @@ export default function ApplyPage() {
                   <input
                     type="text"
                     maxLength={5}
+                    list="zipcode-suggestions"
                     value={contactAddress.addressZipcode}
-                    onChange={(e) => setContactAddress((prev) => ({ ...prev, addressZipcode: e.target.value.replace(/[^0-9]/g, "") }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val.includes(" » ")) {
+                        const parts = val.split(" » ");
+                        if (parts.length === 4) {
+                          setContactAddress((prev) => ({
+                            ...prev,
+                            addressSubdistrict: parts[0].trim(),
+                            addressDistrict: parts[1].trim(),
+                            addressProvince: parts[2].trim(),
+                            addressZipcode: parts[3].trim(),
+                          }));
+                          return;
+                        }
+                      }
+                      setContactAddress((prev) => ({ ...prev, addressZipcode: val.replace(/[^0-9]/g, "") }));
+                    }}
+                    onBlur={() => markTouched('addressZipcode')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('addressZipcode')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <datalist id="zipcode-suggestions">
+                    {zipcodeSuggestions.map((row, idx) => (
+                      <option key={idx} value={`${row[0]} » ${row[1]} » ${row[2]} » ${row[3]}`} />
+                    ))}
+                  </datalist>
+                  <FieldError name="addressZipcode" />
                 </div>
               </div>
             </div>
@@ -794,10 +1046,28 @@ export default function ApplyPage() {
                   <input
                     type="text"
                     placeholder="กรอกชื่อโรงเรียนเดิม"
+                    list="school-suggestions"
                     value={school.schoolName}
-                    onChange={(e) => setSchool((prev) => ({ ...prev, schoolName: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSchool((prev) => {
+                        const nextSchool = { ...prev, schoolName: val };
+                        const matchedSchool = SCHOOL_LIST.find((s) => s.name === val);
+                        if (matchedSchool) {
+                          nextSchool.schoolProvince = matchedSchool.province;
+                        }
+                        return nextSchool;
+                      });
+                    }}
+                    onBlur={() => markTouched('schoolName')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('schoolName')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <datalist id="school-suggestions">
+                    {schoolSuggestions.map((sch) => (
+                      <option key={sch.name} value={sch.name} />
+                    ))}
+                  </datalist>
+                  <FieldError name="schoolName" />
                 </div>
 
                 <div>
@@ -807,10 +1077,18 @@ export default function ApplyPage() {
                   <input
                     type="text"
                     placeholder="กรอกจังหวัดของโรงเรียน"
+                    list="province-suggestions"
                     value={school.schoolProvince}
                     onChange={(e) => setSchool((prev) => ({ ...prev, schoolProvince: e.target.value }))}
-                    className="w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onBlur={() => markTouched('schoolProvince')}
+                    className={`w-full py-3 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('schoolProvince')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600`}
                   />
+                  <datalist id="province-suggestions">
+                    {uniqueProvinces.map((prov) => (
+                      <option key={prov} value={prov} />
+                    ))}
+                  </datalist>
+                  <FieldError name="schoolProvince" />
                 </div>
               </div>
 
@@ -828,8 +1106,10 @@ export default function ApplyPage() {
                   placeholder="กรอกเกรดสะสมรวม เช่น 3.85"
                   value={gpaxInput}
                   onChange={(e) => setGpaxInput(e.target.value)}
-                  className="w-2/3 sm:w-1/3 py-3.5 px-4 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 font-mono text-lg text-center"
+                  onBlur={() => markTouched('gpax')}
+                  className={`w-2/3 sm:w-1/3 py-3.5 px-4 bg-slate-50 dark:bg-zinc-800 border ${fieldBorder('gpax')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 font-mono text-lg text-center`}
                 />
+                <FieldError name="gpax" />
                 <span className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1.5 block">
                   * เกรดนี้อ้างอิงจากตัวเลขระบุบนใบ ปพ.1 ด้านหลัง สำหรับตรวจคุณสมบัติขั้นต่ำ (ต้องไม่ต่ำกว่า 3.00)
                 </span>
