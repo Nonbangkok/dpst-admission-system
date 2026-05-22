@@ -185,3 +185,29 @@ export const attachmentsRelations = relations(attachments, ({ one }) => ({
   }),
 }));
 
+// 7. Audit Logs Table
+export const auditLogs = pgTable("audit_logs", {
+  id: serial("id").primaryKey(),
+  adminUsername: varchar("admin_username", { length: 100 }),
+  action: varchar("action", { length: 100 }).notNull(),
+  details: text("details"),
+  ipAddress: varchar("ip_address", { length: 50 }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// 8. Login Attempts / Rate Limits Table
+export const loginAttempts = pgTable("login_attempts", {
+  id: serial("id").primaryKey(),
+  ipAddress: varchar("ip_address", { length: 50 }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  blockedUntil: timestamp("blocked_until", { withTimezone: true }),
+}, (table) => [
+  uniqueIndex("login_attempts_ip_address_unique").on(table.ipAddress),
+]);
+
+

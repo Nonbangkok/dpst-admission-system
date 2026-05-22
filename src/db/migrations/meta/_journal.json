@@ -22,6 +22,13 @@
       "when": 1779369860401,
       "tag": "0002_famous_ghost_rider",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1779422246889,
+      "tag": "0003_perpetual_warstar",
+      "breakpoints": true
     }
   ]
 }

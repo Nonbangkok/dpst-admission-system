@@ -54,7 +54,7 @@ function adminSessionCookieOptions() {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: "lax" as const,
+    sameSite: "strict" as const,
     path: "/", // Strictly tied to root path for general upload gateway visibility & __Host- production compliance
     maxAge: ADMIN_SESSION_MAX_AGE_SECONDS,
     priority: "high" as const,
@@ -62,7 +62,12 @@ function adminSessionCookieOptions() {
 }
 
 export async function setAdminSession(payload: { username: string; role: "admin" }) {
-  const token = encryptAdmin(JSON.stringify(payload));
+  const token = encryptAdmin(
+    JSON.stringify({
+      ...payload,
+      lastActiveAt: Date.now(),
+    })
+  );
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, token, adminSessionCookieOptions());
 }
@@ -73,10 +78,37 @@ export async function getAdminSession(): Promise<{ username: string; role: "admi
     const token = cookieStore.get(COOKIE_NAME)?.value;
     if (!token) return null;
     const decrypted = decryptAdmin(token);
-    const parsed = JSON.parse(decrypted) as { username?: string; role?: string };
-    if (parsed.role !== "admin" || !parsed.username || typeof parsed.username !== "string") {
+    const parsed = JSON.parse(decrypted) as { username?: string; role?: string; lastActiveAt?: number };
+    if (parsed.role !== "admin" || !parsed.username || typeof parsed.username !== "string" || !parsed.lastActiveAt) {
       return null;
     }
+
+    const now = Date.now();
+    const inactiveTime = now - parsed.lastActiveAt;
+    const ONE_HOUR = 60 * 60 * 1000;
+    if (inactiveTime > ONE_HOUR) {
+      // Inactivity limit of 1 hour exceeded! Clear session.
+      try {
+        cookieStore.delete(COOKIE_NAME);
+      } catch {
+        // Ignore error when called in Server Components rendering phase
+      }
+      return null;
+    }
+
+    // Slide the session window
+    const updatedPayload = {
+      username: parsed.username,
+      role: "admin" as const,
+      lastActiveAt: now,
+    };
+    const newToken = encryptAdmin(JSON.stringify(updatedPayload));
+    try {
+      cookieStore.set(COOKIE_NAME, newToken, adminSessionCookieOptions());
+    } catch {
+      // Ignore error when called in Server Components rendering phase
+    }
+
     return { username: parsed.username, role: "admin" };
   } catch {
     return null;

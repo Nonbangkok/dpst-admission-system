@@ -3,11 +3,12 @@
 import ExcelJS from "exceljs";
 import { db } from "@/db";
 import { applications, examScores } from "@/db/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getSystemSettings, saveSystemSettings } from "@/lib/system-settings";
 import { rankApplicants, ApplicantForRanking } from "@/features/ranking/ranking";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { revalidatePath } from "next/cache";
+import { recordAuditLog } from "@/server/auth/security";
 
 /**
  * Toggles the registration closed status.
@@ -21,6 +22,11 @@ export async function toggleRegistrationClosedAction() {
   const settings = getSystemSettings();
   settings.isRegistrationClosed = !settings.isRegistrationClosed;
   saveSystemSettings(settings);
+
+  await recordAuditLog(
+    "TOGGLE_REGISTRATION",
+    `เจ้าหน้าที่ทำการ${settings.isRegistrationClosed ? "ปิด" : "เปิด"}การรับสมัครระบบ`
+  );
 
   revalidatePath("/admin/workflow");
   revalidatePath("/");
@@ -101,12 +107,18 @@ export async function runRankingAction() {
       saveSystemSettings(settings);
     });
 
+    await recordAuditLog(
+      "RUN_RANKING",
+      `ประมวลผลจัดอันดับผู้สมัคร พสวท. ประจำปีการศึกษา 2569 สำเร็จ จำนวน ${ranked.length} คน`
+    );
+
     revalidatePath("/admin/workflow");
     revalidatePath("/admin");
     return { success: true, count: ranked.length, settings };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Run ranking error:", error);
-    return { success: false, error: error.message || "เกิดข้อผิดพลาดในการประมวลผลจัดอันดับ" };
+    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการประมวลผลจัดอันดับ";
+    return { success: false, error: errorMsg };
   }
 }
 
@@ -306,6 +318,11 @@ export async function exportRankedExcelAction(): Promise<{ success: boolean; dat
         .where(inArray(applications.id, ids));
     });
 
+    await recordAuditLog(
+      "EXPORT_RANKING",
+      `ส่งออกไฟล์ Excel รายงานผลการจัดอันดับสำเร็จ จำนวน ${list.length} คน`
+    );
+
     revalidatePath("/admin/workflow");
     revalidatePath("/admin");
 
@@ -313,11 +330,12 @@ export async function exportRankedExcelAction(): Promise<{ success: boolean; dat
       success: true,
       data: base64,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Export Excel error:", error);
+    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการส่งออกไฟล์ Excel";
     return {
       success: false,
-      error: error.message || "เกิดข้อผิดพลาดในการส่งออกไฟล์ Excel",
+      error: errorMsg,
     };
   }
 }
@@ -352,13 +370,19 @@ export async function resetWorkflowAction() {
       saveSystemSettings(settings);
     });
 
+    await recordAuditLog(
+      "RESET_WORKFLOW",
+      "รีเซ็ตขั้นตอนการทำงานของระบบ (Reset Workflow) เพื่อเปิดระบบรับสมัครหรือจัดอันดับใหม่"
+    );
+
     revalidatePath("/admin/workflow");
     revalidatePath("/admin");
     revalidatePath("/apply");
 
     return { success: true, settings: getSystemSettings() };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Reset workflow error:", error);
-    return { success: false, error: error.message || "เกิดข้อผิดพลาดในการรีเซ็ตสถานะระบบ" };
+    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการรีเซ็ตสถานะระบบ";
+    return { success: false, error: errorMsg };
   }
 }

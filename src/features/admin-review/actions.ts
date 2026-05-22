@@ -6,12 +6,19 @@ import { db } from "@/db";
 import { applications, courseGrades } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import {
+  getClientIp,
+  checkRateLimit,
+  incrementFailedAttempts,
+  resetFailedAttempts,
+  recordAuditLog,
+} from "@/server/auth/security";
 
 /**
  * Validates admin credentials and sets encrypted admin session cookie.
  * Artificially delays failure response to mitigate automated brute force timing attacks.
  */
-export async function adminLoginAction(prevState: any, formData: FormData) {
+export async function adminLoginAction(prevState: unknown, formData: FormData) {
   const username = formData.get("username") as string | null;
   const password = formData.get("password") as string | null;
 
@@ -19,15 +26,36 @@ export async function adminLoginAction(prevState: any, formData: FormData) {
     return { success: false, error: "กรุณากรอกชื่อผู้ใช้และรหัสผ่าน" };
   }
 
+  const ipAddress = await getClientIp();
+
+  try {
+    // Check rate limit / brute force protection
+    await checkRateLimit(ipAddress);
+  } catch (rateLimitError: unknown) {
+    const errorMsg = rateLimitError instanceof Error ? rateLimitError.message : "เกิดข้อผิดพลาดในการตรวจสอบสิทธิ์";
+    return { success: false, error: errorMsg };
+  }
+
   // Strict comparison against secure environment variables
   if (username !== env.ADMIN_USERNAME || password !== env.ADMIN_PASSWORD) {
+    const { attempts, blockedUntil } = await incrementFailedAttempts(ipAddress);
+    await recordAuditLog(
+      "LOGIN_FAILED",
+      `พยายามเข้าสู่ระบบไม่สำเร็จด้วยชื่อผู้ใช้: ${username} (ครั้งที่ ${attempts}${blockedUntil ? " - ถูกบล็อกชั่วคราว" : ""})`
+    );
+
     // Artificially delay to slow down password spraying
     await new Promise((resolve) => setTimeout(resolve, 1000));
     return { success: false, error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" };
   }
 
+  await resetFailedAttempts(ipAddress);
+
   // Issue secure HTTP-Only admin session cookie
   await setAdminSession({ username, role: "admin" });
+
+  await recordAuditLog("LOGIN_SUCCESS", `เจ้าหน้าที่เข้าสู่ระบบสำเร็จ (${username})`);
+
   return { success: true };
 }
 
@@ -35,6 +63,10 @@ export async function adminLoginAction(prevState: any, formData: FormData) {
  * Destroys current secure admin session cookie.
  */
 export async function adminLogoutAction() {
+  const session = await getAdminSession();
+  if (session) {
+    await recordAuditLog("LOGOUT", `เจ้าหน้าที่ออกจากระบบ (${session.username})`);
+  }
   await destroyAdminSession();
   return { success: true };
 }
@@ -100,11 +132,18 @@ export async function updateApplicationGradesAction(
         .where(eq(applications.id, applicationId));
     });
 
+    // 3. Record Audit Log for grade update
+    await recordAuditLog(
+      "UPDATE_GRADES",
+      `แก้ไขคะแนน/ผลการเรียนของใบสมัคร ID: ${applicationId}. GPAX: ${calculatedGpas.gpax}, คณิต: ${calculatedGpas.mathGpa}, วิทย์: ${calculatedGpas.scienceGpa}, อังกฤษ: ${calculatedGpas.englishGpa}`
+    );
+
     revalidatePath(`/admin/review/${applicationId}`);
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error updating application grades:", error);
-    return { success: false, error: error.message || "เกิดข้อผิดพลาดในการบันทึกคะแนน" };
+    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการบันทึกคะแนน";
+    return { success: false, error: errorMsg };
   }
 }
 
@@ -129,11 +168,18 @@ export async function approveApplicationAction(applicationId: number) {
       })
       .where(eq(applications.id, applicationId));
 
+    // Record Audit Log
+    await recordAuditLog(
+      "APPROVE_APPLICATION",
+      `อนุมัติใบสมัคร ID: ${applicationId} สำเร็จ`
+    );
+
     revalidatePath(`/admin/review/${applicationId}`);
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error approving application:", error);
-    return { success: false, error: error.message || "เกิดข้อผิดพลาดในการอนุมัติใบสมัคร" };
+    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการอนุมัติใบสมัคร";
+    return { success: false, error: errorMsg };
   }
 }
 
@@ -162,10 +208,17 @@ export async function rejectApplicationAction(applicationId: number, reason: str
       })
       .where(eq(applications.id, applicationId));
 
+    // Record Audit Log
+    await recordAuditLog(
+      "REJECT_APPLICATION",
+      `ส่งใบสมัคร ID: ${applicationId} กลับไปแก้ไขด้วยเหตุผล: ${reason}`
+    );
+
     revalidatePath(`/admin/review/${applicationId}`);
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error rejecting application:", error);
-    return { success: false, error: error.message || "เกิดข้อผิดพลาดในการปฏิเสธใบสมัคร" };
+    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการปฏิเสธใบสมัคร";
+    return { success: false, error: errorMsg };
   }
 }

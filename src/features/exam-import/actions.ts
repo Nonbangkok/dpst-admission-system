@@ -3,9 +3,10 @@
 import ExcelJS from "exceljs";
 import { db } from "@/db";
 import { examScores, applications } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+
 import { getAdminSession } from "@/server/auth/admin-session";
 import { revalidatePath } from "next/cache";
+import { recordAuditLog } from "@/server/auth/security";
 
 export interface ParsedScoreRow {
   rowNum: number;
@@ -51,9 +52,10 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
 
     // 2. Load Workbook with protection detection
     try {
-      await workbook.xlsx.load(buffer as any);
-    } catch (e: any) {
-      const msg = e.message?.toLowerCase() || "";
+      await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    } catch (e: unknown) {
+      const errorMsg = e instanceof Error ? e.message : "";
+      const msg = errorMsg.toLowerCase();
       if (
         msg.includes("encrypt") ||
         msg.includes("password") ||
@@ -170,15 +172,16 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
       mismatchCount,
       rows: parsedRows,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Excel Preflight Parser Error:", error);
+    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการวิเคราะห์ไฟล์ Excel";
     return {
       success: false,
       totalRows: 0,
       matchedCount: 0,
       mismatchCount: 0,
       rows: [],
-      error: error.message || "เกิดข้อผิดพลาดในการวิเคราะห์ไฟล์ Excel",
+      error: errorMsg,
     };
   }
 }
@@ -221,10 +224,16 @@ export async function commitExcelScoresAction(scores: CommitScoreInput[]) {
       }
     });
 
+    await recordAuditLog(
+      "IMPORT_SCORES",
+      `นำเข้าคะแนนสอบรอบแรก พสวท. ผ่านไฟล์ Excel สำเร็จ จำนวน ${scores.length} รายการ`
+    );
+
     revalidatePath("/admin");
     return { success: true, count: scores.length };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Database commit exam scores error:", error);
-    return { success: false, error: error.message || "เกิดข้อผิดพลาดในการบันทึกข้อมูลเข้าสู่ฐานข้อมูล" };
+    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการบันทึกข้อมูลเข้าสู่ฐานข้อมูล";
+    return { success: false, error: errorMsg };
   }
 }
