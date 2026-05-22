@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { applications } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import ReviewCanvas from "./review-canvas";
+import ReviewCanvas from "@/features/admin-review/components/review-canvas";
 
 export const revalidate = 0; // Disable static cache for absolute precision
 

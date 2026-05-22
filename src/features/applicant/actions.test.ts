@@ -56,9 +56,18 @@ vi.mock("@/db", () => {
   };
 });
 
+type MockGrade = {
+  subjectGroup: "math" | "science" | "english";
+  semester: number;
+  courseCode: string;
+  courseName: string;
+  credit: number;
+  grade: number;
+};
+
 // Helper mock grades generator
-function generateMockGrades(gradeVal: number = 4.0, creditVal: number = 1.5): any[] {
-  const grades: any[] = [];
+function generateMockGrades(gradeVal: number = 4.0, creditVal: number = 1.5): MockGrade[] {
+  const grades: MockGrade[] = [];
   const groups = ["math", "science", "english"] as const;
   const prefixes = { math: "ค", science: "ว", english: "อ" };
 
@@ -107,15 +116,15 @@ describe("Applicant Actions", () => {
       };
 
       vi.mocked(db.query.applications.findFirst)
-        .mockResolvedValueOnce(undefined as any)
-        .mockResolvedValueOnce(undefined as any)
-        .mockResolvedValueOnce(draftApp as any);
+        .mockResolvedValueOnce(undefined as never)
+        .mockResolvedValueOnce(undefined as never)
+        .mockResolvedValueOnce(draftApp as never);
 
       vi.mocked(db.insert).mockReturnValue({
         values: vi.fn().mockReturnValue({
           returning: vi.fn().mockResolvedValue([{ id: 1, nationalId: "1200100412340", status: "draft" }]),
         }),
-      } as any);
+      } as never);
 
       const res = await loginOrCreateApplication("1200100412340");
       expect(res.success).toBe(true);
@@ -143,7 +152,7 @@ describe("Applicant Actions", () => {
         attachments: [],
       };
 
-      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as any);
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
 
       const res = await loginOrCreateApplication("1200100412340");
       expect(res.success).toBe(true);
@@ -165,7 +174,7 @@ describe("Applicant Actions", () => {
         attachments: [],
       };
 
-      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as any);
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
 
       const res = await loginOrCreateApplication("1200100412340");
       expect(res.success).toBe(true);
@@ -201,7 +210,7 @@ describe("Applicant Actions", () => {
       await setSession({ nationalId: "1200100412340" });
 
       // Mock db.transaction callback
-      vi.mocked(db.transaction).mockImplementation(async (callback: any) => {
+      vi.mocked(db.transaction).mockImplementation(async (callback) => {
         const mockTx = {
           query: {
             applications: {
@@ -214,7 +223,7 @@ describe("Applicant Actions", () => {
             }),
           }),
         };
-        return callback(mockTx);
+        return (callback as (tx: typeof mockTx) => unknown)(mockTx);
       });
 
       const res = await submitOrUpdateApplication(validFormInput);
@@ -256,7 +265,7 @@ describe("Applicant Actions", () => {
         ],
       };
 
-      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as any);
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
 
       const res = await getApplicationStatus("1200100412340");
       expect(res.success).toBe(true);

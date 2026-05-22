@@ -79,7 +79,7 @@ export async function GET(
   // Read the file securely from disk
   const uploadDir = path.isAbsolute(env.UPLOAD_ROOT)
     ? env.UPLOAD_ROOT
-    : path.join(process.cwd(), env.UPLOAD_ROOT);
+    : path.join(/*turbopackIgnore: true*/ process.cwd(), env.UPLOAD_ROOT);
   const filePath = path.join(uploadDir, filename);
 
   try {

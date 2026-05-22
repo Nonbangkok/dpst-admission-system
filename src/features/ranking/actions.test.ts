@@ -28,9 +28,22 @@ vi.mock("@/lib/system-settings", () => ({
   }),
 }));
 
+type QueryRow = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  announcementOrder: number;
+  mathGpa: string;
+  scienceGpa: string;
+  englishGpa: string;
+  gpax: string;
+  examMathScore: string;
+  examScienceScore: string;
+};
+
 vi.mock("@/db", () => {
   const queryResult = {
-    data: [] as any[],
+    data: [] as QueryRow[],
   };
 
   const chain = {
@@ -69,7 +82,7 @@ import {
   runRankingAction,
   resetWorkflowAction,
 } from "./actions";
-import { db, queryResult } from "@/db";
+import { queryResult } from "@/db";
 
 describe("Ranking Administrative Actions", () => {
   beforeEach(() => {

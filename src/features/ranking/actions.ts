@@ -6,6 +6,7 @@ import { applications, examScores } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { getSystemSettings, saveSystemSettings } from "@/lib/system-settings";
 import { rankApplicants, ApplicantForRanking } from "@/features/ranking/ranking";
+import type { RankedApplicantRecord } from "@/features/ranking/types";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { revalidatePath } from "next/cache";
 import { recordAuditLog } from "@/server/auth/security";
@@ -125,7 +126,7 @@ export async function runRankingAction() {
 /**
  * Gets currently approved, ranked, or exported applications with their details and exam scores.
  */
-export async function getRankedApplicantsAction() {
+export async function getRankedApplicantsAction(): Promise<RankedApplicantRecord[]> {
   const session = await getAdminSession();
   if (!session) {
     throw new Error("Unauthorized access.");
@@ -170,7 +171,7 @@ export async function getRankedApplicantsAction() {
 
     // Map back to include metadata
     const appMap = new Map(apps.map((a) => [a.id, a]));
-    return ranked.map((r) => {
+    return ranked.map((r): RankedApplicantRecord => {
       const dbApp = appMap.get(r.id)!;
       return {
         ...r,

@@ -173,7 +173,7 @@ async function main() {
   try {
     await fs.unlink(excelPath);
     console.log(`\nRemoved temporary test file: ${excelPath}`);
-  } catch (err) {}
+  } catch {}
 
   console.log("\n=============================================");
   console.log("🎉 Database Successfully Restored to Original State!");

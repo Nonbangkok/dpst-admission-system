@@ -83,9 +83,18 @@ describe("courseGradeInputSchema", () => {
   });
 });
 
+type MockGrade = {
+  subjectGroup: "math" | "science" | "english";
+  semester: number;
+  courseCode: string;
+  courseName: string;
+  credit: number;
+  grade: number;
+};
+
 // Helper to generate a valid 15-grade array
-function generateMockGrades(gradeVal: number = 4.0, creditVal: number = 1.5): any[] {
-  const grades: any[] = [];
+function generateMockGrades(gradeVal: number = 4.0, creditVal: number = 1.5): MockGrade[] {
+  const grades: MockGrade[] = [];
   const groups = ["math", "science", "english"] as const;
   const prefixes = { math: "ค", science: "ว", english: "อ" };
 

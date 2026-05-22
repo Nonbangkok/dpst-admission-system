@@ -1,5 +1,4 @@
 import { GET } from "../src/app/api/upload/[filename]/route";
-import { setAdminSession, destroyAdminSession } from "../src/server/auth/admin-session";
 
 // We mock next/headers cookies by overriding next/headers or just setting the admin cookie using setAdminSession before executing GET!
 // Since setAdminSession uses Next.js `cookies()`, and we are in a non-Next.js CLI environment, Next.js cookies might fail because there's no AsyncLocalStorage request store.
@@ -16,8 +15,9 @@ async function main() {
     console.log("Response status:", res.status);
     const json = await res.json();
     console.log("Response JSON:", json);
-  } catch (err: any) {
-    console.error("Error executing GET:", err.message || err);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("Error executing GET:", message);
   }
 }
 

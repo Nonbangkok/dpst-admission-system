@@ -234,7 +234,15 @@ async function main() {
   console.log("Generating course grades and attachments for consistency...");
   for (let id = 11; id <= 20; id++) {
     const isUnqualified = id === 20;
-    const grades: any[] = [];
+    const grades: Array<{
+      applicationId: number;
+      subjectGroup: "math" | "science" | "english";
+      semester: number;
+      courseCode: string;
+      courseName: string;
+      credit: string;
+      grade: string;
+    }> = [];
     const subjects = ["math", "science", "english"] as const;
 
     for (const group of subjects) {

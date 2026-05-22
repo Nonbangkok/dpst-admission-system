@@ -178,6 +178,13 @@ export type SaveDraftInput = {
   }>;
 };
 
+type LooseGradeInput = {
+  semester?: string | number;
+  courseCode?: string;
+  credit?: string | number;
+  grade?: string | number;
+};
+
 /**
  * Persists in-progress form data as draft (no full validation). Survives refresh.
  */
@@ -306,7 +313,7 @@ export async function logoutApplicant() {
  * Runs complete Zod validation, calculates and asserts minimum GPA criteria,
  * and executes database operations inside a single secure SQL Transaction.
  */
-export async function submitOrUpdateApplication(input: any) {
+export async function submitOrUpdateApplication(input: unknown) {
   const session = await getSession();
   if (!session) {
     return {
@@ -324,8 +331,17 @@ export async function submitOrUpdateApplication(input: any) {
   }
 
   // 1. Process and Map Dynamic Form Input
-  const rawGrades = Array.isArray(input.grades) ? input.grades : [];
-  const mappedGrades = rawGrades.map((g: any) => {
+  const rawInput =
+    typeof input === "object" && input !== null
+      ? (input as Record<string, unknown>)
+      : {};
+  const rawGrades = Array.isArray(rawInput.grades) ? rawInput.grades : [];
+  const mappedGrades = rawGrades.map((row): LooseGradeInput => {
+    if (typeof row === "object" && row !== null) {
+      return row as LooseGradeInput;
+    }
+    return {};
+  }).map((g) => {
     const courseCode = (g.courseCode || "").trim().toUpperCase();
     const firstChar = courseCode.charAt(0);
     
@@ -358,9 +374,12 @@ export async function submitOrUpdateApplication(input: any) {
   });
 
   const processedInput = {
-    ...input,
-    gpax: typeof input.gpax === "string" ? parseFloat(input.gpax) : input.gpax,
-    announcementOrder: typeof input.announcementOrder === "string" ? parseInt(input.announcementOrder, 10) : input.announcementOrder,
+    ...rawInput,
+    gpax: typeof rawInput.gpax === "string" ? parseFloat(rawInput.gpax) : rawInput.gpax,
+    announcementOrder:
+      typeof rawInput.announcementOrder === "string"
+        ? parseInt(rawInput.announcementOrder, 10)
+        : rawInput.announcementOrder,
     grades: mappedGrades,
   };
 
@@ -504,10 +523,14 @@ export async function submitOrUpdateApplication(input: any) {
       applicationId: updatedApplication,
       message: "บันทึกและส่งข้อมูลใบสมัครเรียบร้อยแล้ว",
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : "เกิดข้อผิดพลาดในการบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง";
     return {
       success: false,
-      error: error.message || "เกิดข้อผิดพลาดในการบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง",
+      error: message,
     };
   }
 }

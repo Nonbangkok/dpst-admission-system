@@ -207,7 +207,15 @@ async function main() {
     if (!appId) continue;
 
     // 1. Seeding grades for 5 semesters (Semester 1 to 5)
-    const gradesToInsert: any[] = [];
+    const gradesToInsert: Array<{
+      applicationId: number;
+      subjectGroup: "math" | "science" | "english";
+      semester: number;
+      courseCode: string;
+      courseName: string;
+      credit: string;
+      grade: string;
+    }> = [];
     for (const group of subjectGroups) {
       for (let sem = 1; sem <= 5; sem++) {
         gradesToInsert.push({

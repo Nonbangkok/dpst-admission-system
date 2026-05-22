@@ -55,9 +55,17 @@ export function StatusSearchProvider({ children }: { children: React.ReactNode }
   }, []);
 
   useEffect(() => {
-    if (initialId && isValidNationalId(initialId)) {
-      handleSearch(initialId);
+    if (!initialId || !isValidNationalId(initialId)) {
+      return;
     }
+
+    const timeoutId = window.setTimeout(() => {
+      void handleSearch(initialId);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
   }, [initialId, handleSearch]);
 
   const onSubmit = (e: React.FormEvent) => {

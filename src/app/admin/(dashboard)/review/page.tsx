@@ -3,7 +3,7 @@ import Link from "next/link";
 import { db } from "@/db";
 import { applications } from "@/db/schema";
 import { like, or, eq, and, desc } from "drizzle-orm";
-import { Search, Filter, RefreshCw, FileSearch, CheckCircle2, AlertTriangle, FileText, Lock } from "lucide-react";
+import { Search, Filter, RefreshCw, FileSearch } from "lucide-react";
 
 export const revalidate = 0; // Ensure lists are always up-to-date
 
@@ -16,30 +16,34 @@ interface PageProps {
   searchParams: SearchParams;
 }
 
+const validStatuses = ["draft", "submitted", "approved", "rejected", "ranked", "exported"] as const;
+type ApplicationStatusFilter = (typeof validStatuses)[number];
+
+function isApplicationStatusFilter(value: string): value is ApplicationStatusFilter {
+  return validStatuses.includes(value as ApplicationStatusFilter);
+}
+
 export default async function AdminReviewListPage({ searchParams }: PageProps) {
   const resolvedParams = await searchParams;
   const q = resolvedParams.q || "";
   const selectedStatus = resolvedParams.status || "";
 
-  // 1. Construct SQL conditions
-  const conditions = [];
-
-  if (q) {
-    conditions.push(
-      or(
+  const searchCondition = q
+    ? or(
         like(applications.firstName, `%${q}%`),
         like(applications.lastName, `%${q}%`),
         like(applications.nationalId, `%${q}%`),
         like(applications.schoolName, `%${q}%`)
       )
-    );
-  }
-
-  // Map of statuses for validation and filtering
-  const validStatuses = ["draft", "submitted", "approved", "rejected", "ranked", "exported"];
-  if (selectedStatus && validStatuses.includes(selectedStatus)) {
-    conditions.push(eq(applications.status, selectedStatus as any));
-  }
+    : undefined;
+  const statusCondition =
+    selectedStatus && isApplicationStatusFilter(selectedStatus)
+      ? eq(applications.status, selectedStatus)
+      : undefined;
+  const whereCondition =
+    searchCondition && statusCondition
+      ? and(searchCondition, statusCondition)
+      : searchCondition || statusCondition;
 
   // 2. Fetch applications with filters
   const filteredApps = await db
@@ -55,7 +59,7 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
       announcementOrder: applications.announcementOrder,
     })
     .from(applications)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .where(whereCondition)
     .orderBy(desc(applications.updatedAt));
 
   // Helper status color mapper

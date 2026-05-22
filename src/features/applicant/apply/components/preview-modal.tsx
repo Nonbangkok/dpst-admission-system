@@ -1,5 +1,4 @@
-"use client";
-
+import Image from "next/image";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useApplyForm } from "../apply-form-context";
@@ -40,9 +39,12 @@ export function PreviewModal() {
               title={previewModal.label}
             />
           ) : (
-            <img
+            <Image
               src={previewModal.url}
               alt={previewModal.label}
+              width={800}
+              height={600}
+              unoptimized
               className="max-w-full max-h-[75vh] object-contain rounded-xl shadow-lg"
             />
           )}

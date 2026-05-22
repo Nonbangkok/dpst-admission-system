@@ -1,6 +1,7 @@
 "use client";
 
 import { UploadCloud, Check, Eye, FileText } from "lucide-react";
+import Image from "next/image";
 import { UPLOAD_SLOTS } from "../../constants";
 import { useApplyForm } from "../../apply-form-context";
 import formStyles from "@/styles/form.module.css";
@@ -37,9 +38,12 @@ export function StepUploads() {
                 >
                   {(existing.mimeType || "").startsWith("image") ||
                   /\.(png|jpe?g)$/i.test(existing.originalName || "") ? (
-                    <img
+                    <Image
                       src={previewUrls[slot.key]}
                       alt={slot.label}
+                      width={400}
+                      height={300}
+                      unoptimized
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (

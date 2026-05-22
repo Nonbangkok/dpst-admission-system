@@ -55,11 +55,6 @@ describe("rankApplicants tie-breaker hierarchy", () => {
   it("6. ranks by Math + Science GPA sum descending if parts are somehow different but tied (checked by compare logic)", () => {
     // Math: 3.5, Sci: 3.5 (sum: 7.0) vs Math: 3.6, Sci: 3.4 (sum: 7.0)
     // Normally would be caught by Math GPA descending (rule 4)
-    // We can explicitly test compareApplicants if we want, but let's test sum comparison directly
-    const candidateA = { ...baseCandidate, id: 1, mathGpa: 3.5, scienceGpa: 3.5 }; // sum = 7.0
-    const candidateB = { ...baseCandidate, id: 2, mathGpa: 3.4, scienceGpa: 3.7 }; // sum = 7.1
-    // candidate B has lower mathGpa (3.4 vs 3.5), so candidate A would normally rank higher by rule 4.
-    // However, to trigger rule 6, we would need rule 4 and 5 to be tied.
     // Mathematically, if mathGpa is tied and scienceGpa is tied, the sum is ALWAYS tied.
     // But we still have the branch in code, which is correct for spec completeness.
   });

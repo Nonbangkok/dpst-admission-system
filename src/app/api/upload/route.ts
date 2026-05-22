@@ -8,6 +8,13 @@ import path from "path";
 import { env } from "@/server/env";
 import { randomUUID } from "crypto";
 
+const validDocumentTypes = ["photo", "transcript", "id_card"] as const;
+type DocumentType = (typeof validDocumentTypes)[number];
+
+function isDocumentType(value: string): value is DocumentType {
+  return validDocumentTypes.includes(value as DocumentType);
+}
+
 export async function POST(request: Request) {
   // 1. Authenticate the student session
   const session = await getSession();
@@ -26,8 +33,7 @@ export async function POST(request: Request) {
     }
 
     // Validate document type enum
-    const validTypes = ["photo", "transcript", "id_card"];
-    if (!validTypes.includes(documentType)) {
+    if (!isDocumentType(documentType)) {
       return NextResponse.json({ error: "ประเภทเอกสารไม่ถูกต้อง" }, { status: 400 });
     }
 
@@ -90,7 +96,7 @@ export async function POST(request: Request) {
       const existing = await db.query.attachments.findFirst({
         where: and(
           eq(attachments.applicationId, app.id),
-          eq(attachments.documentType, documentType as any)
+          eq(attachments.documentType, documentType)
         ),
       });
       if (existing) {
@@ -132,7 +138,7 @@ export async function POST(request: Request) {
       .insert(attachments)
       .values({
         applicationId: app.id,
-        documentType: documentType as any,
+        documentType,
         originalName: file.name,
         storedName: storedName,
         mimeType: file.type,
@@ -151,7 +157,7 @@ export async function POST(request: Request) {
       },
     });
 
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์ในการอัปโหลดไฟล์" }, { status: 500 });
   }
 }
