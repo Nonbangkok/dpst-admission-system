@@ -81,8 +81,25 @@ interface ReviewCanvasProps {
 export default function ReviewCanvas({ application }: ReviewCanvasProps) {
   const router = useRouter();
 
+  // Check if application is read-only (status is ranked or exported)
+  const isReadOnly = application.status === "ranked" || application.status === "exported";
+
   // 1. Dynamic state for course grades
   const [grades, setGrades] = useState<Grade[]>(application.grades);
+
+  // Check if there are any edits made to grades compared to original application
+  const isChanged = useMemo(() => {
+    return grades.some((g) => {
+      const orig = application.grades.find((o) => o.id === g.id);
+      if (!orig) return false;
+      return (
+        g.courseCode !== orig.courseCode ||
+        g.courseName !== orig.courseName ||
+        g.credit !== orig.credit ||
+        g.grade !== orig.grade
+      );
+    });
+  }, [grades, application.grades]);
 
   // 2. State for Reject workflow
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
@@ -418,6 +435,16 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
                 แบบร่าง (Draft)
               </span>
             )}
+            {application.status === "ranked" && (
+              <span className="px-2.5 py-1 bg-purple-50 text-purple-700 dark:bg-purple-950/20 dark:text-purple-400 rounded-lg border border-purple-100 dark:border-purple-900/30 font-bold animate-pulse">
+                จัดอันดับแล้ว (Ranked)
+              </span>
+            )}
+            {application.status === "exported" && (
+              <span className="px-2.5 py-1 bg-blue-50 text-blue-700 dark:bg-blue-950/20 dark:text-blue-400 rounded-lg border border-blue-100 dark:border-blue-900/30 font-bold">
+                ส่งออกแล้ว (Exported)
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -497,8 +524,9 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
                           <input
                             type="text"
                             value={course.courseCode}
+                            disabled={isReadOnly}
                             onChange={(e) => handleGradeChange(course.id, "courseCode", e.target.value)}
-                            className="w-full px-2 py-1 bg-white/70 dark:bg-zinc-950/30 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-bold font-mono focus:outline-hidden"
+                            className="w-full px-2 py-1 bg-white/70 dark:bg-zinc-950/30 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-bold font-mono focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
                           />
                         </div>
 
@@ -510,8 +538,9 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
                           <input
                             type="text"
                             value={course.courseName}
+                            disabled={isReadOnly}
                             onChange={(e) => handleGradeChange(course.id, "courseName", e.target.value)}
-                            className="w-full px-2 py-1 bg-white/70 dark:bg-zinc-950/30 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-medium focus:outline-hidden"
+                            className="w-full px-2 py-1 bg-white/70 dark:bg-zinc-950/30 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-medium focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
                           />
                         </div>
 
@@ -526,8 +555,9 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
                             min="0.5"
                             max="5.0"
                             value={course.credit}
+                            disabled={isReadOnly}
                             onChange={(e) => handleGradeChange(course.id, "credit", e.target.value)}
-                            className="w-full px-2 py-1 bg-white/75 dark:bg-zinc-950/40 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-black text-center font-mono focus:outline-hidden"
+                            className="w-full px-2 py-1 bg-white/75 dark:bg-zinc-950/40 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-black text-center font-mono focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
                           />
                         </div>
 
@@ -542,8 +572,9 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
                             min="0.00"
                             max="4.00"
                             value={course.grade}
+                            disabled={isReadOnly}
                             onChange={(e) => handleGradeChange(course.id, "grade", e.target.value)}
-                            className="w-full px-2 py-1 bg-white/75 dark:bg-zinc-950/40 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-black text-center font-mono focus:outline-hidden text-indigo-600 dark:text-indigo-400"
+                            className="w-full px-2 py-1 bg-white/75 dark:bg-zinc-950/40 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-black text-center font-mono focus:outline-hidden text-indigo-600 dark:text-indigo-400 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
                           />
                         </div>
                       </div>
@@ -555,54 +586,64 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
           </div>
 
           {/* Action Control Drawer Panel */}
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800 rounded-3xl p-5 md:p-6 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-300">
-              แผงควบคุมสถานะและส่งข้อมูล (Verification Actions)
-            </h3>
-            <p className="text-xs text-slate-500">
-              กรุณากด "บันทึกคะแนนเกรด" หากมีการแก้ไขข้อมูล ก่อนอนุมัติใบสมัครเข้าสู่ระบบคัดเลือก
-            </p>
+          {!isReadOnly && (
+            <div className="bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800 rounded-3xl p-5 md:p-6 shadow-sm space-y-4">
+              <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-300">
+                แผงควบคุมสถานะและส่งข้อมูล (Verification Actions)
+              </h3>
+              <p className="text-xs text-slate-500">
+                กรุณากด "บันทึกคะแนนเกรด" หากมีการแก้ไขข้อมูล ก่อนอนุมัติใบสมัครเข้าสู่ระบบคัดเลือก
+              </p>
 
-            <div className="flex flex-col sm:flex-row gap-3">
-              {/* Save changes */}
-              <button
-                onClick={handleSaveGrades}
-                disabled={isSaving || isApproving || isRejecting}
-                className="flex-1 py-3 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-bold text-xs sm:text-sm rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2"
-              >
-                {isSaving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4 text-slate-500" />
+              <div className="flex flex-col sm:flex-row gap-3">
+                {/* Save changes */}
+                <button
+                  onClick={handleSaveGrades}
+                  disabled={!isChanged || isSaving || isApproving || isRejecting}
+                  className={`flex-1 py-3 px-4 font-bold text-xs sm:text-sm rounded-2xl transition-all flex items-center justify-center gap-2 ${
+                    !isChanged
+                      ? "bg-slate-100/50 dark:bg-zinc-800/40 text-slate-400 dark:text-zinc-500 cursor-not-allowed opacity-50"
+                      : "bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 cursor-pointer"
+                  }`}
+                >
+                  {isSaving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4 text-slate-500" />
+                  )}
+                  <span>บันทึกคะแนนเกรด</span>
+                </button>
+
+                {/* Approve applicant */}
+                {application.status !== "approved" && (
+                  <button
+                    onClick={handleApprove}
+                    disabled={isSaving || isApproving || isRejecting}
+                    className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-emerald-950/20"
+                  >
+                    {isApproving ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle className="h-4 w-4" />
+                    )}
+                    <span>อนุมัติใบสมัคร</span>
+                  </button>
                 )}
-                <span>บันทึกคะแนนเกรด</span>
-              </button>
 
-              {/* Approve applicant */}
-              <button
-                onClick={handleApprove}
-                disabled={isSaving || isApproving || isRejecting}
-                className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-emerald-950/20"
-              >
-                {isApproving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCircle className="h-4 w-4" />
+                {/* Reject button */}
+                {application.status !== "rejected" && (
+                  <button
+                    onClick={() => setIsRejectModalOpen(true)}
+                    disabled={isSaving || isApproving || isRejecting}
+                    className="flex-1 py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-rose-950/20"
+                  >
+                    <AlertTriangle className="h-4 w-4" />
+                    <span>ตีกลับเพื่อให้แก้ไข</span>
+                  </button>
                 )}
-                <span>อนุมัติใบสมัคร</span>
-              </button>
-
-              {/* Reject button */}
-              <button
-                onClick={() => setIsRejectModalOpen(true)}
-                disabled={isSaving || isApproving || isRejecting}
-                className="flex-1 py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-rose-950/20"
-              >
-                <AlertTriangle className="h-4 w-4" />
-                <span>ตีกลับเพื่อให้แก้ไข</span>
-              </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Right Side: scrollable transcript viewer and image controls */}

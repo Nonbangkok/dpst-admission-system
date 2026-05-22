@@ -161,7 +161,7 @@ Runtime database user ต้องใช้ least privilege:
 
 *   Schema ต้องอยู่ใน Drizzle schema files และเปลี่ยนผ่าน migration เท่านั้น
 *   ห้ามแก้ production schema ด้วย SQL ad hoc โดยไม่บันทึก migration
-*   ใช้ transaction สำหรับ operation ที่ต้องเปลี่ยนหลายตาราง เช่น submit application, approve/reject, freeze, run ranking, import scores
+*   ใช้ transaction สำหรับ operation ที่ต้องเปลี่ยนหลายตาราง เช่น submit application, approve/reject, run ranking, import scores
 *   ตั้ง unique constraint สำหรับข้อมูลที่ห้ามซ้ำ เช่น ลำดับรายชื่อใน imported exam scores และ active application mapping
 *   เก็บ timestamp สำคัญ เช่น `createdAt`, `updatedAt`, `submittedAt`, `reviewedAt`, `frozenAt`, `rankedAt`, `exportedAt`
 *   ควรใช้ index กับ field ที่ query บ่อย เช่น status, applicant id, ranking order, announcement order
@@ -190,7 +190,6 @@ frozen -> ranked -> exported
 หลังปิดรับสมัคร:
 
 *   Close application window ต้องปิดการ submit ใหม่และปิด edit จากฝั่งผู้สมัคร
-*   Freeze applications ต้องล็อกชุดข้อมูลที่ใช้ตรวจและ ranking
 *   Lock edit ต้องป้องกันการแก้ข้อมูลที่มีผลต่อ ranking
 *   Run ranking ต้องเป็นปุ่ม manual ของเจ้าหน้าที่
 *   Export Excel ต้องเป็นปุ่ม manual ของเจ้าหน้าที่
@@ -258,7 +257,7 @@ Import:
 
 Export:
 
-*   Export เฉพาะข้อมูลจากชุดที่ freeze/ranked แล้ว
+*   Export เฉพาะข้อมูลจากชุดที่ ranked แล้ว
 *   ลำดับ column ต้องตรงกับ `introduction.md`
 *   ใช้ค่าคะแนนและเกรดที่ปัดแล้ว
 *   ห้าม export ใบสมัครที่ยังไม่ approved/frozen ตามเงื่อนไข workflow
@@ -294,7 +293,7 @@ Minimum test coverage ตาม feature:
 *   File gateway authorization: integration tests
 *   Applicant submit flow: E2E tests
 *   Admin approve/reject flow: E2E tests
-*   Manual close/freeze/lock/ranking/export flow: E2E tests
+*   Manual close/lock/ranking/export flow: E2E tests
 
 ก่อนสรุปว่างานเสร็จ ต้องรันอย่างน้อย:
 
@@ -417,5 +416,5 @@ Code style:
 *   **การจัดการสิทธิ์การดึงข้อมูลส่วนตัว (Authenticated PDF/Image Retrieval):**
     *   สิทธิ์ในการดึงภาพแนบ ปพ.1 ผ่าน Route Handler ในหน้าจอผู้ดูแลระบบ ต้องมีการผูกสิทธิ์ตรวจสอบเซสชันผู้ดูแลระบบ (Admin role) เพื่ออนุญาตให้เปิดดึงข้อมูลภาพจากไดเรกทอรี VPS นอกสาธารณะมาแสดงผลได้โดยไม่ละเมิดข้อจำกัดด้านความเป็นส่วนตัว
 *   **การบันทึกประวัติการเข้าใช้งานและแก้ไข (Audit Logs):**
-    *   ทุกการกระทำที่เป็นการแก้ไขข้อมูลส่วนบุคคลของผู้สมัคร หรือการเปลี่ยนสถานะใบสมัคร (Approve, Reject, Freeze, Run Ranking) ต้องมีการบันทึกประวัติความปลอดภัย (Audit Logs) ลงฐานข้อมูลอย่างถาวร (บันทึก Admin ID, การแก้ไข, วันที่เวลา และ IP Address) เพื่อการตรวจสอบย้อนหลังได้โปร่งใส
+    *   ทุกการกระทำที่เป็นการแก้ไขข้อมูลส่วนบุคคลของผู้สมัคร หรือการเปลี่ยนสถานะใบสมัคร (Approve, Reject, Run Ranking) ต้องมีการบันทึกประวัติความปลอดภัย (Audit Logs) ลงฐานข้อมูลอย่างถาวร (บันทึก Admin ID, การแก้ไข, วันที่เวลา และ IP Address) เพื่อการตรวจสอบย้อนหลังได้โปร่งใส
 

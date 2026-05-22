@@ -46,7 +46,7 @@ npx create-next-app@latest ./ --typescript --eslint --tailwind --src-dir --app -
 *   **Admin Review Module:** หน้าตรวจเอกสารแบบ split panel, แก้ข้อมูลตาม ปพ.1, อนุมัติ, หรือส่งกลับแก้ไข
 *   **Secure File Gateway:** Route Handler สำหรับ stream ไฟล์จาก private directory หลังตรวจสิทธิ์ session/role/application status
 *   **Exam Score Import Module:** นำเข้า Excel และจับคู่คะแนนด้วยลำดับรายชื่อตามประกาศ พสวท. เท่านั้น พร้อม preflight validation ก่อนบันทึก
-*   **Manual Closing Module:** ปุ่มสำหรับเจ้าหน้าที่กดปิดรับสมัคร, freeze ใบสมัคร, lock edit, run ranking และ export Excel ตามลำดับที่ต้องการ
+*   **Manual Closing Module:** ปุ่มสำหรับเจ้าหน้าที่กดปิดรับสมัคร ใบสมัคร, lock edit, run ranking และ export Excel ตามลำดับที่ต้องการ
 
 ---
 
@@ -61,7 +61,7 @@ npx create-next-app@latest ./ --typescript --eslint --tailwind --src-dir --app -
 2.  **ทดสอบ E2E (Playwright):**
     *   ทดสอบผู้สมัครกรอกใบสมัครจนถึง submitted
     *   ทดสอบเจ้าหน้าที่ตรวจเอกสารแล้ว approved/rejected
-    *   ทดสอบปุ่ม manual หลังปิดรับสมัคร ได้แก่ close, freeze, lock edit, run ranking และ export
+    *   ทดสอบปุ่ม manual หลังปิดรับสมัคร ได้แก่ close, lock edit, run ranking และ export
 
 ### การทดสอบโดยผู้ใช้ (Manual Verification)
 *   เปิดเซิร์ฟเวอร์พัฒนาระบบชั่วคราว (`npm run dev`) เพื่อให้เจ้าหน้าที่ตรวจสอบความลื่นไหลและดีไซน์ของหน้าเว็บสมัครผ่านเบราว์เซอร์จริง

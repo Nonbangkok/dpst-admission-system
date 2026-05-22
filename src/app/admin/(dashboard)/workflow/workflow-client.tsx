@@ -397,6 +397,8 @@ export default function WorkflowClient({ settings: initialSettings, initialRanke
                     <th className="py-3.5 px-4 font-bold text-center">ลำดับประกาศ</th>
                     <th className="py-3.5 px-4 font-bold text-center">GPA คณิต</th>
                     <th className="py-3.5 px-4 font-bold text-center">GPA วิทย์</th>
+                    <th className="py-3.5 px-4 font-bold text-center">GPA คณิต+วิทย์</th>
+                    <th className="py-3.5 px-4 font-bold text-center">GPA อังกฤษ</th>
                     <th className="py-3.5 px-4 font-bold text-center">GPAX รวม</th>
                   </tr>
                 </thead>
@@ -449,6 +451,12 @@ export default function WorkflowClient({ settings: initialSettings, initialRanke
                         </td>
                         <td className="py-3.5 px-4 text-center font-semibold text-purple-600/80 dark:text-purple-400/80">
                           {Number(app.scienceGpa).toFixed(2)}
+                        </td>
+                        <td className="py-3.5 px-4 text-center font-black text-teal-600/80 dark:text-teal-400/80 font-mono">
+                          {(Number(app.mathGpa) + Number(app.scienceGpa)).toFixed(2)}
+                        </td>
+                        <td className="py-3.5 px-4 text-center font-semibold text-emerald-600/80 dark:text-emerald-400/80">
+                          {Number(app.englishGpa).toFixed(2)}
                         </td>
                         <td className="py-3.5 px-4 text-center font-black text-slate-950 dark:text-white">
                           {Number(app.gpax).toFixed(2)}
