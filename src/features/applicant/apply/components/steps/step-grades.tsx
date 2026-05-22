@@ -43,11 +43,7 @@ export function StepGrades() {
                   <h3 className="font-black text-sm uppercase tracking-wider text-slate-850 dark:text-zinc-200">
                     {semTitle}
                   </h3>
-                  {completeness.isComplete ? (
-                    <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full shrink-0 border border-emerald-100 dark:border-emerald-900/30">
-                      ✓ ครบสาระวิชาพื้นฐานแล้ว
-                    </span>
-                  ) : (
+                  {!completeness.isComplete && (
                     <span className="text-[10px] font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 rounded-full shrink-0 border border-amber-100 dark:border-amber-900/30">
                       ⚠️ ขาดวิชา: {completeness.missing.join(", ")}
                     </span>
