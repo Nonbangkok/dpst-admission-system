@@ -109,7 +109,7 @@ export function RankedApplicantsTable({
                       {Number(applicant.scienceGpa).toFixed(2)}
                     </td>
                     <td className="px-4 py-3.5 text-center font-mono font-black text-teal-600/80 dark:text-teal-400/80">
-                      {(Number(applicant.mathGpa) + Number(applicant.scienceGpa)).toFixed(2)}
+                      {Number(applicant.mathSciGpa).toFixed(2)}
                     </td>
                     <td className="px-4 py-3.5 text-center font-semibold text-emerald-600/80 dark:text-emerald-400/80">
                       {Number(applicant.englishGpa).toFixed(2)}
