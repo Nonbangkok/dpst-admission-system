@@ -82,8 +82,8 @@ import {
   runRankingAction,
   resetWorkflowAction,
   exportRankedExcelAction,
-  escapeExcelFormula,
 } from "./actions";
+import { escapeExcelFormula } from "./utils";
 import { queryResult } from "@/db";
 import type { RankedApplicantRecord } from "./types";
 

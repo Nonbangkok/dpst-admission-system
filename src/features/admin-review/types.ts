@@ -24,7 +24,7 @@ export interface Application {
   title: string | null;
   firstName: string;
   lastName: string;
-  announcementOrder: number;
+  announcementOrder: number | null;
   email: string | null;
   phone: string | null;
   guardianPhone: string | null;

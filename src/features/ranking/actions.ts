@@ -10,6 +10,7 @@ import type { RankedApplicantRecord } from "@/features/ranking/types";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { revalidatePath } from "next/cache";
 import { recordAuditLog } from "@/server/auth/security";
+import { escapeExcelFormula } from "./utils";
 
 /**
  * Toggles the registration closed status.
@@ -121,7 +122,7 @@ export async function runRankingAction() {
       id: app.id,
       firstName: app.firstName,
       lastName: app.lastName,
-      announcementOrder: app.announcementOrder,
+      announcementOrder: app.announcementOrder ?? 0,
       mathGpa: parseFloat(app.mathGpa?.toString() || "0"),
       scienceGpa: parseFloat(app.scienceGpa?.toString() || "0"),
       englishGpa: parseFloat(app.englishGpa?.toString() || "0"),
@@ -240,7 +241,7 @@ export async function getRankedApplicantsAction(): Promise<RankedApplicantRecord
       id: app.id,
       firstName: app.firstName,
       lastName: app.lastName,
-      announcementOrder: app.announcementOrder,
+      announcementOrder: app.announcementOrder ?? 0,
       mathGpa: parseFloat(app.mathGpa?.toString() || "0"),
       scienceGpa: parseFloat(app.scienceGpa?.toString() || "0"),
       englishGpa: parseFloat(app.englishGpa?.toString() || "0"),
@@ -268,24 +269,6 @@ export async function getRankedApplicantsAction(): Promise<RankedApplicantRecord
     console.error("Get ranked applicants error:", error);
     return [];
   }
-}
-
-/**
- * Prevent CSV/XLSX Formula Injection by prefixing values starting with =, +, -, @ with a single quote
- */
-export function escapeExcelFormula<T>(value: T): T | string {
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (
-      trimmed.startsWith("=") ||
-      trimmed.startsWith("+") ||
-      trimmed.startsWith("-") ||
-      trimmed.startsWith("@")
-    ) {
-      return `'${value}`;
-    }
-  }
-  return value;
 }
 
 /**

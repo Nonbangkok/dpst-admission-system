@@ -100,7 +100,9 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
     // Create an announcement order map for fast lookups
     const appMap = new Map<number, string>();
     allApps.forEach((app) => {
-      appMap.set(app.announcementOrder, `${app.firstName} ${app.lastName}`);
+      if (app.announcementOrder !== null) {
+        appMap.set(app.announcementOrder, `${app.firstName} ${app.lastName}`);
+      }
     });
 
     // 4. Map columns intelligently or fallback to standard col order

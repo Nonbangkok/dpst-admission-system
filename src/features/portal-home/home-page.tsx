@@ -2,6 +2,8 @@ import { CheckCircle2, FileText, GraduationCap, ShieldCheck, Sparkles } from "lu
 import { PageShell } from "@/components/common/page-shell";
 import { SectionHeading } from "@/components/common/section-heading";
 import { PortalCard } from "./components/portal-card";
+import { Navbar } from "@/components/shared/navbar";
+import { ContactFab } from "@/components/shared/contact-fab";
 
 function PortalFooter() {
   return (
@@ -27,8 +29,10 @@ function SecurityNotice() {
 
 export default function PortalHomePage() {
   return (
-    <PageShell contentClassName="py-12 lg:py-16">
-      <div className="mx-auto max-w-5xl">
+    <div className="relative min-h-screen bg-slate-50 dark:bg-zinc-950 font-prompt">
+      <Navbar />
+      <PageShell contentClassName="pt-28 pb-12 lg:pt-32 lg:pb-16 relative z-10">
+        <div className="mx-auto max-w-5xl">
         <div className="mb-12 flex justify-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200/75 bg-white/80 px-4 py-1.5 text-xs font-semibold tracking-wide text-indigo-700 dark:border-indigo-900/55 dark:bg-zinc-900/70 dark:text-indigo-300">
             <Sparkles className="h-3.5 w-3.5" />
@@ -76,5 +80,7 @@ export default function PortalHomePage() {
         <PortalFooter />
       </div>
     </PageShell>
+    <ContactFab />
+    </div>
   );
 }

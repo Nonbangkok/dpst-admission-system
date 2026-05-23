@@ -1,1 +1,1 @@
-export { default } from "@/features/portal-home/home-page";
+export { default } from "@/features/website-home/home-page";
