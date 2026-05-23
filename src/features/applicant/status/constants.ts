@@ -17,10 +17,4 @@ export const TIMELINE_STEPS = [
     statusKey: "approved",
     timeField: "reviewedAt" as const,
   },
-  {
-    title: "การจัดอันดับและประกาศผล",
-    desc: "เสร็จสิ้นตามเกณฑ์พิจารณา",
-    statusKey: "ranked",
-    timeField: "rankedAt" as const,
-  },
 ] as const;

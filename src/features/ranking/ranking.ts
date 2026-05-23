@@ -9,6 +9,7 @@ export interface ApplicantForRanking {
   gpax: number;
   examMathScore: number;
   examScienceScore: number;
+  mathSciGpa: number;
 }
 
 export interface RankedApplicant extends ApplicantForRanking {
@@ -57,10 +58,8 @@ export function compareApplicants(a: ApplicantForRanking, b: ApplicantForRanking
   }
 
   // 6. Math + Science GPA (Descending)
-  const sumGpaA = a.mathGpa + a.scienceGpa;
-  const sumGpaB = b.mathGpa + b.scienceGpa;
-  if (sumGpaA !== sumGpaB) {
-    return sumGpaB - sumGpaA;
+  if (a.mathSciGpa !== b.mathSciGpa) {
+    return b.mathSciGpa - a.mathSciGpa;
   }
 
   // 7. English GPA (Descending)

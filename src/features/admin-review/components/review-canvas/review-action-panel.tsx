@@ -22,6 +22,10 @@ export function ReviewActionPanel({
   handleApprove,
   openRejectModal,
 }: ReviewActionPanelProps) {
+  if (status === "draft") {
+    return null;
+  }
+
   return (
     <div className="bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800 rounded-3xl p-5 md:p-6 shadow-sm space-y-4">
       <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-300">

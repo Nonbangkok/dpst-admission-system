@@ -43,7 +43,7 @@ export const applications = pgTable(
     title: text("title"), // คำนำหน้านาม เช่น เด็กชาย, เด็กหญิง, นาย, นางสาว
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull(),
-    announcementOrder: integer("announcement_order").notNull(), // ลำดับประกาศผลสอบรอบแรก
+    announcementOrder: integer("announcement_order"), // ลำดับประกาศผลสอบรอบแรก
     
     // ข้อมูลติดต่อ
     email: text("email"),

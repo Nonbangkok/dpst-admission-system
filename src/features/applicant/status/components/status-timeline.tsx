@@ -21,18 +21,22 @@ export function StatusTimeline({ status, application }: TimelineProps) {
       </h3>
 
       <div className="relative">
-        <div className="absolute top-5 left-8 right-8 h-[2px] bg-slate-200 dark:bg-zinc-800 -z-10 hidden sm:block" />
         <div
-          className="absolute top-5 left-8 h-[2px] bg-blue-600 -z-10 hidden sm:block transition-all duration-500"
+          className="absolute top-6 h-[2px] bg-slate-200 dark:bg-zinc-800 -z-10 hidden sm:block"
+          style={{ left: "25%", right: "25%" }}
+        />
+        <div
+          className="absolute top-6 h-[2px] bg-blue-600 -z-10 hidden sm:block transition-all duration-500"
           style={{
-            width: `${currentStatusIndex <= 0 ? 0 : currentStatusIndex === 1 ? 50 : 100}%`,
+            left: "25%",
+            right: "25%",
           }}
         />
 
         <div className="flex flex-col sm:flex-row justify-between gap-6 sm:gap-4">
           {TIMELINE_STEPS.map((step, idx) => {
-            const isDone = currentStatusIndex >= idx;
-            const isCurrent = currentStatusIndex === idx;
+            const isDone = idx === 0 || currentStatusIndex >= idx;
+            const isCurrent = currentStatusIndex === 0 && idx === 1;
             const time = application[step.timeField] as string | undefined;
 
             return (
@@ -42,7 +46,7 @@ export function StatusTimeline({ status, application }: TimelineProps) {
               >
                 <div
                   className={cn(
-                    "h-10 w-10 rounded-2xl flex items-center justify-center border font-bold text-sm transition-all duration-300 ring-4 shrink-0",
+                    "h-12 w-12 rounded-full flex items-center justify-center border font-bold text-base transition-all duration-300 ring-4 shrink-0",
                     isCurrent
                       ? "bg-blue-600 border-blue-600 text-white ring-blue-100 dark:ring-blue-950/30 scale-105"
                       : isDone
@@ -51,7 +55,7 @@ export function StatusTimeline({ status, application }: TimelineProps) {
                   )}
                 >
                   {isDone && !isCurrent ? (
-                    <CheckCircle2 className="h-5 w-5" />
+                    <CheckCircle2 className="h-6 w-6" />
                   ) : (
                     <span>{idx + 1}</span>
                   )}

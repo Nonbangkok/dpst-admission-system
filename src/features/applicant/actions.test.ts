@@ -106,7 +106,7 @@ describe("Applicant Actions", () => {
         title: "",
         firstName: "",
         lastName: "",
-        announcementOrder: 0,
+        announcementOrder: null,
         gpax: null,
         mathGpa: null,
         scienceGpa: null,
@@ -229,6 +229,39 @@ describe("Applicant Actions", () => {
       const res = await submitOrUpdateApplication(validFormInput);
       expect(res.success).toBe(true);
       expect(res.applicationId).toBe(99);
+    });
+
+    it("reverts status to submitted if an approved application is updated", async () => {
+      // Mock session matches the candidate ID
+      const { setSession } = await import("@/server/auth/session");
+      await setSession({ nationalId: "1200100412340" });
+
+      const mockTx = {
+        query: {
+          applications: {
+            findFirst: vi.fn().mockResolvedValue({ id: 42, status: "approved" }), // existing approved application
+          },
+        },
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue(true),
+          }),
+        }),
+        delete: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(true),
+        }),
+        insert: vi.fn().mockReturnValue({
+          values: vi.fn().mockResolvedValue(true),
+        }),
+      };
+
+      vi.mocked(db.transaction).mockImplementation(async (callback) => {
+        return (callback as (tx: typeof mockTx) => unknown)(mockTx);
+      });
+
+      const res = await submitOrUpdateApplication(validFormInput);
+      expect(res.success).toBe(true);
+      expect(mockTx.update).toHaveBeenCalled();
     });
 
     it("prevents updates if session is invalid or mismatches", async () => {

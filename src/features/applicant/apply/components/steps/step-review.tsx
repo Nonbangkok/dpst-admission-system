@@ -29,7 +29,15 @@ export function StepReview() {
     isGradesFormFilled,
     hasCourseCodeErrors,
     isSubmitted,
+    stepValidities,
   } = useApplyForm();
+
+  const isFormValid =
+    stepValidities[1] &&
+    stepValidities[2] &&
+    stepValidities[3] &&
+    stepValidities[4] &&
+    stepValidities[5];
 
   return (
     <div className="space-y-8">
@@ -139,6 +147,32 @@ export function StepReview() {
       </div>
 
       <div className="space-y-6">
+        {!isFormValid && (
+          <div className="bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900 rounded-3xl p-5 sm:p-6 space-y-3.5 animate-in fade-in slide-in-from-bottom duration-300">
+            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-bold text-sm sm:text-base">
+              <AlertTriangle className="h-5 w-5 shrink-0 animate-pulse" />
+              <span>ใบสมัครของคุณยังไม่สมบูรณ์ (กรุณาแก้ไขข้อมูลให้ถูกต้องก่อนส่ง)</span>
+            </div>
+            <ul className="list-disc pl-5 text-xs text-rose-700 dark:text-rose-300 space-y-1.5 leading-relaxed font-semibold">
+              {!stepValidities[1] && (
+                <li>ข้อมูลส่วนตัว (ขั้นตอนที่ 1): กรุณากรอกคำนำหน้า ชื่อ นามสกุล และลำดับประกาศสอบรอบแรกให้ครบถ้วน</li>
+              )}
+              {!stepValidities[2] && (
+                <li>ข้อมูลติดต่อและที่อยู่ (ขั้นตอนที่ 2): กรุณากรอกเบอร์โทรศัพท์ (9-10 หลัก), ที่อยู่ และรหัสไปรษณีย์ (5 หลัก) ให้ถูกต้อง</li>
+              )}
+              {!stepValidities[3] && (
+                <li>โรงเรียนและผลการเรียน (ขั้นตอนที่ 3): กรุณากรอกชื่อโรงเรียน จังหวัด และเกรดเฉลี่ยสะสม GPAX (3.00 - 4.00) ให้ถูกต้อง</li>
+              )}
+              {!stepValidities[4] && (
+                <li>ผลการเรียน 5 เทอม (ขั้นตอนที่ 4): กรุณากรอกเกรดและหน่วยกิตรายวิชาพื้นฐานให้ครบถ้วน และมีเกรดเฉลี่ยวิชาผ่านเกณฑ์ขั้นต่ำ</li>
+              )}
+              {!stepValidities[5] && (
+                <li>เอกสารหลักฐาน (ขั้นตอนที่ 5): กรุณาอัปโหลดเอกสารหลักฐานให้ครบถ้วนทั้ง 4 ไฟล์</li>
+              )}
+            </ul>
+          </div>
+        )}
+
         <div className={formStyles.consentBox}>
           <p className="mb-4 text-justify">
             &quot;ข้าพเจ้ามีความประสงค์ยื่นใบสมัครเพื่อคัดเลือกเข้าเรียนในโครงการห้องเรียน พสวท. (สู่ความเป็นเลิศ) ปีการศึกษา 2569 ศูนย์โรงเรียนเบญจมราชูทิศ และข้าพเจ้าขอรับรองว่าข้อมูลที่ข้าพเจ้ากรอกลงในใบสมัครนี้เป็นความจริงทุกประการ ทั้งนี้หากตรวจสอบพบว่าข้าพเจ้ากรอกข้อมูลที่ไม่ถูกต้องตามความเป็นจริง และ/หรือ เป็นผู้มีคุณสมบัติไม่เป็นไปตามประกาศรับสมัคร ให้ถือว่าการสมัครคัดเลือกครั้งนี้เป็นโมฆะ และให้ถือว่าข้าพเจ้าเป็นผู้ที่ไม่มีสิทธิ์เข้ารับการคัดเลือกครั้งนี้&quot;
@@ -161,13 +195,7 @@ export function StepReview() {
           disabled={
             submitting ||
             !consentChecked ||
-            !isGradesFormFilled ||
-            hasCourseCodeErrors ||
-            !clientGpas.isEligible ||
-            !attachmentsList.photo ||
-            !attachmentsList.transcriptFront ||
-            !attachmentsList.transcriptBack ||
-            !attachmentsList.idCard
+            !isFormValid
           }
           className="w-full py-4.5 h-auto font-black tracking-wider uppercase text-sm sm:text-base rounded-2xl gap-2"
         >

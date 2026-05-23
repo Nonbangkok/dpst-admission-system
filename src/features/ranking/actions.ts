@@ -2,7 +2,7 @@
 
 import ExcelJS from "exceljs";
 import { db } from "@/db";
-import { applications, examScores } from "@/db/schema";
+import { applications, examScores, courseGrades } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { getSystemSettings, saveSystemSettings } from "@/lib/system-settings";
 import { rankApplicants, ApplicantForRanking } from "@/features/ranking/ranking";
@@ -75,6 +75,47 @@ export async function runRankingAction() {
       return { success: false, error: "ไม่พบใบสมัครที่สามารถจัดอันดับได้ (ต้องผ่านการอนุมัติหลักฐานก่อน)" };
     }
 
+    // Fetch all course grades for these applicants to compute the correct weighted math+science GPA
+    const ids = eligibleApps.map((app) => app.id);
+    const allGrades = ids.length > 0
+      ? await db
+          .select({
+            applicationId: courseGrades.applicationId,
+            subjectGroup: courseGrades.subjectGroup,
+            credit: courseGrades.credit,
+            grade: courseGrades.grade,
+          })
+          .from(courseGrades)
+          .where(inArray(courseGrades.applicationId, ids))
+      : [];
+
+    const gradesByApp = new Map<number, typeof allGrades>();
+    allGrades.forEach((g) => {
+      const list = gradesByApp.get(g.applicationId) || [];
+      list.push(g);
+      gradesByApp.set(g.applicationId, list);
+    });
+
+    const mathSciGpaMap = new Map<number, number>();
+    ids.forEach((appId) => {
+      const appGrades = gradesByApp.get(appId) || [];
+      const mathSciEntries = appGrades.filter(
+        (g) => g.subjectGroup === "math" || g.subjectGroup === "science"
+      );
+      let weightedSum = 0;
+      let totalCredits = 0;
+      mathSciEntries.forEach((g) => {
+        const crVal = parseFloat(g.credit?.toString() || "0");
+        const grVal = parseFloat(g.grade?.toString() || "0");
+        weightedSum += crVal * grVal;
+        totalCredits += crVal;
+      });
+      const mathSciGpa = totalCredits > 0
+        ? Math.round((weightedSum / totalCredits + Number.EPSILON) * 100) / 100
+        : 0;
+      mathSciGpaMap.set(appId, mathSciGpa);
+    });
+
     // 2. Map to format required by the ranking engine
     const candidates: ApplicantForRanking[] = eligibleApps.map((app) => ({
       id: app.id,
@@ -87,6 +128,7 @@ export async function runRankingAction() {
       gpax: parseFloat(app.gpax?.toString() || "0"),
       examMathScore: parseFloat(app.examMathScore?.toString() || "0"),
       examScienceScore: parseFloat(app.examScienceScore?.toString() || "0"),
+      mathSciGpa: mathSciGpaMap.get(app.id) || 0,
     }));
 
     // 3. Run Ranking Engine
@@ -154,6 +196,46 @@ export async function getRankedApplicantsAction(): Promise<RankedApplicantRecord
       .leftJoin(examScores, eq(applications.announcementOrder, examScores.announcementOrder))
       .where(inArray(applications.status, ["approved", "ranked", "exported"]));
 
+    const ids = apps.map((app) => app.id);
+    const allGrades = ids.length > 0
+      ? await db
+          .select({
+            applicationId: courseGrades.applicationId,
+            subjectGroup: courseGrades.subjectGroup,
+            credit: courseGrades.credit,
+            grade: courseGrades.grade,
+          })
+          .from(courseGrades)
+          .where(inArray(courseGrades.applicationId, ids))
+      : [];
+
+    const gradesByApp = new Map<number, typeof allGrades>();
+    allGrades.forEach((g) => {
+      const list = gradesByApp.get(g.applicationId) || [];
+      list.push(g);
+      gradesByApp.set(g.applicationId, list);
+    });
+
+    const mathSciGpaMap = new Map<number, number>();
+    ids.forEach((appId) => {
+      const appGrades = gradesByApp.get(appId) || [];
+      const mathSciEntries = appGrades.filter(
+        (g) => g.subjectGroup === "math" || g.subjectGroup === "science"
+      );
+      let weightedSum = 0;
+      let totalCredits = 0;
+      mathSciEntries.forEach((g) => {
+        const crVal = parseFloat(g.credit?.toString() || "0");
+        const grVal = parseFloat(g.grade?.toString() || "0");
+        weightedSum += crVal * grVal;
+        totalCredits += crVal;
+      });
+      const mathSciGpa = totalCredits > 0
+        ? Math.round((weightedSum / totalCredits + Number.EPSILON) * 100) / 100
+        : 0;
+      mathSciGpaMap.set(appId, mathSciGpa);
+    });
+
     const candidates: ApplicantForRanking[] = apps.map((app) => ({
       id: app.id,
       firstName: app.firstName,
@@ -165,6 +247,7 @@ export async function getRankedApplicantsAction(): Promise<RankedApplicantRecord
       gpax: parseFloat(app.gpax?.toString() || "0"),
       examMathScore: parseFloat(app.examMathScore?.toString() || "0"),
       examScienceScore: parseFloat(app.examScienceScore?.toString() || "0"),
+      mathSciGpa: mathSciGpaMap.get(app.id) || 0,
     }));
 
     const ranked = rankApplicants(candidates);
@@ -272,7 +355,7 @@ export async function exportRankedExcelAction(): Promise<{ success: boolean; dat
         announcementOrder: item.announcementOrder,
         mathGpa: item.mathGpa,
         scienceGpa: item.scienceGpa,
-        mathSciGpa: item.mathGpa + item.scienceGpa,
+        mathSciGpa: item.mathSciGpa,
         englishGpa: item.englishGpa,
         gpax: item.gpax,
       });

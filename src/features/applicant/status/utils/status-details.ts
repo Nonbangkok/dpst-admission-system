@@ -14,7 +14,9 @@ export type StatusDetails = {
 };
 
 export function getStatusDetails(status: string): StatusDetails {
-  switch (status) {
+  const displayStatus = (status === "ranked" || status === "exported") ? "approved" : status;
+
+  switch (displayStatus) {
     case "draft":
       return {
         title: "อยู่ระหว่างกรอกข้อมูล (แบบร่าง)",
@@ -50,25 +52,6 @@ export function getStatusDetails(status: string): StatusDetails {
           "text-rose-600 bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/50",
         icon: XCircle,
       };
-
-    case "ranked":
-      return {
-        title: "ประมวลผลจัดอันดับเรียบร้อย (Ranked)",
-        description:
-          "ประกาศรายชื่อผู้มีสิทธิ์เข้าศึกษาโครงการ พสวท. (สู่ความเป็นเลิศ) เรียบร้อยแล้ว",
-        colorClass:
-          "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-900/50",
-        icon: CheckCircle2,
-      };
-    case "exported":
-      return {
-        title: "ส่งออกผลสัมฤทธิ์แล้ว (Exported)",
-        description:
-          "ข้อมูลสมัครและอันดับผลสอบได้ส่งไปยังคณะกรรมการจัดสรรทุน พสวท. แล้ว",
-        colorClass:
-          "text-violet-600 bg-violet-50 dark:bg-violet-950/20 border-violet-200 dark:border-violet-900/50",
-        icon: CheckCircle2,
-      };
     default:
       return {
         title: "ไม่ทราบสถานะ",
@@ -80,12 +63,12 @@ export function getStatusDetails(status: string): StatusDetails {
 }
 
 export function getCurrentStatusIndex(status: string): number {
-  const statusList = ["submitted", "approved", "ranked"] as const;
+  const statusList = ["submitted", "approved"] as const;
   const normalized =
     status === "rejected"
       ? "submitted"
-      : status === "exported"
-        ? "ranked"
+      : (status === "ranked" || status === "exported")
+        ? "approved"
         : status;
   return statusList.indexOf(normalized as (typeof statusList)[number]);
 }

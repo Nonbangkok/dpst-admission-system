@@ -13,12 +13,13 @@ const baseCandidate: ApplicantForRanking = {
   gpax: 3.50,
   examMathScore: 50.0,
   examScienceScore: 50.0,
+  mathSciGpa: 3.50,
 };
 
 describe("rankApplicants tie-breaker hierarchy", () => {
   it("1. ranks by total exam score descending", () => {
-    const candidateA = { ...baseCandidate, id: 1, examMathScore: 50, examScienceScore: 50 }; // total = 100
-    const candidateB = { ...baseCandidate, id: 2, examMathScore: 55, examScienceScore: 50 }; // total = 105
+    const candidateA = { ...baseCandidate, id: 1, examMathScore: 50, examScienceScore: 50, mathSciGpa: 3.50 }; // total = 100
+    const candidateB = { ...baseCandidate, id: 2, examMathScore: 55, examScienceScore: 50, mathSciGpa: 3.50 }; // total = 105
 
     const ranked = rankApplicants([candidateA, candidateB]);
     expect(ranked[0].id).toBe(2); // Candidate B has higher total score
@@ -29,34 +30,35 @@ describe("rankApplicants tie-breaker hierarchy", () => {
 
   it("2. ranks by math exam score descending if total score is tied", () => {
     // Total is tied at 100
-    const candidateA = { ...baseCandidate, id: 1, examMathScore: 60, examScienceScore: 40 }; // math = 60
-    const candidateB = { ...baseCandidate, id: 2, examMathScore: 40, examScienceScore: 60 }; // math = 40
+    const candidateA = { ...baseCandidate, id: 1, examMathScore: 60, examScienceScore: 40, mathSciGpa: 3.50 }; // math = 60
+    const candidateB = { ...baseCandidate, id: 2, examMathScore: 40, examScienceScore: 60, mathSciGpa: 3.50 }; // math = 40
 
     const ranked = rankApplicants([candidateB, candidateA]);
     expect(ranked[0].id).toBe(1); // Candidate A has higher math exam score
   });
 
   it("4. ranks by Math GPA descending if exam scores are tied", () => {
-    const candidateA = { ...baseCandidate, id: 1, mathGpa: 3.80 };
-    const candidateB = { ...baseCandidate, id: 2, mathGpa: 3.50 };
+    const candidateA = { ...baseCandidate, id: 1, mathGpa: 3.80, mathSciGpa: 3.80 };
+    const candidateB = { ...baseCandidate, id: 2, mathGpa: 3.50, mathSciGpa: 3.50 };
 
     const ranked = rankApplicants([candidateB, candidateA]);
     expect(ranked[0].id).toBe(1); // Candidate A has higher Math GPA
   });
 
   it("5. ranks by Science GPA descending if exam scores and Math GPA are tied", () => {
-    const candidateA = { ...baseCandidate, id: 1, mathGpa: 3.50, scienceGpa: 3.90 };
-    const candidateB = { ...baseCandidate, id: 2, mathGpa: 3.50, scienceGpa: 3.60 };
+    const candidateA = { ...baseCandidate, id: 1, mathGpa: 3.50, scienceGpa: 3.90, mathSciGpa: 3.70 };
+    const candidateB = { ...baseCandidate, id: 2, mathGpa: 3.50, scienceGpa: 3.60, mathSciGpa: 3.55 };
 
     const ranked = rankApplicants([candidateB, candidateA]);
     expect(ranked[0].id).toBe(1); // Candidate A has higher Science GPA
   });
 
-  it("6. ranks by Math + Science GPA sum descending if parts are somehow different but tied (checked by compare logic)", () => {
-    // Math: 3.5, Sci: 3.5 (sum: 7.0) vs Math: 3.6, Sci: 3.4 (sum: 7.0)
-    // Normally would be caught by Math GPA descending (rule 4)
-    // Mathematically, if mathGpa is tied and scienceGpa is tied, the sum is ALWAYS tied.
-    // But we still have the branch in code, which is correct for spec completeness.
+  it("6. ranks by Math + Science GPA weighted average descending if all previous are tied", () => {
+    const candidateA = { ...baseCandidate, id: 1, mathGpa: 3.50, scienceGpa: 3.50, mathSciGpa: 3.65 };
+    const candidateB = { ...baseCandidate, id: 2, mathGpa: 3.50, scienceGpa: 3.50, mathSciGpa: 3.52 };
+
+    const ranked = rankApplicants([candidateB, candidateA]);
+    expect(ranked[0].id).toBe(1); // Candidate A has higher mathSciGpa (3.65 > 3.52)
   });
 
   it("7. ranks by English GPA descending if all previous are tied", () => {

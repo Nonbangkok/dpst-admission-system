@@ -30,7 +30,7 @@ async function main() {
         title: "นาย",
         firstName: "เกียรติศักดิ์",
         lastName: "คะแนนรวมนำ",
-        announcementOrder: 2001,
+        announcementOrder: 2006,
         email: "c1@example.com",
         phone: "0800000001",
         schoolName: "โรงเรียนสาธิต พสวท.",
@@ -50,7 +50,7 @@ async function main() {
         title: "นาย",
         firstName: "ขวัญชัย",
         lastName: "คณิตสอบนำ",
-        announcementOrder: 2002,
+        announcementOrder: 2003,
         email: "c2@example.com",
         phone: "0800000002",
         schoolName: "โรงเรียนสาธิต พสวท.",
@@ -70,7 +70,7 @@ async function main() {
         title: "นาย",
         firstName: "คมสัน",
         lastName: "วิทย์สอบตาม",
-        announcementOrder: 2003,
+        announcementOrder: 2005,
         email: "c3@example.com",
         phone: "0800000003",
         schoolName: "โรงเรียนสาธิต พสวท.",
@@ -110,7 +110,7 @@ async function main() {
         title: "นาย",
         firstName: "ฉัตรชัย",
         lastName: "วิทย์เกรดนำ",
-        announcementOrder: 2005,
+        announcementOrder: 2001,
         email: "c5@example.com",
         phone: "0800000005",
         schoolName: "โรงเรียนสาธิต พสวท.",
@@ -130,7 +130,7 @@ async function main() {
         title: "นางสาว",
         firstName: "ชลิตา",
         lastName: "อังกฤษเกรดนำ",
-        announcementOrder: 2006,
+        announcementOrder: 2008,
         email: "c6@example.com",
         phone: "0800000006",
         schoolName: "โรงเรียนสาธิต พสวท.",
@@ -150,7 +150,7 @@ async function main() {
         title: "นาย",
         firstName: "ณัฐพล",
         lastName: "เกรดสะสมนำ",
-        announcementOrder: 2007,
+        announcementOrder: 2002,
         email: "c7@example.com",
         phone: "0800000007",
         schoolName: "โรงเรียนสาธิต พสวท.",
@@ -170,7 +170,7 @@ async function main() {
         title: "นาย",
         firstName: "ทรงพล",
         lastName: "ลำดับดีกว่า",
-        announcementOrder: 2008,
+        announcementOrder: 2007,
         email: "c8@example.com",
         phone: "0800000008",
         schoolName: "โรงเรียนสาธิต พสวท.",
@@ -190,7 +190,7 @@ async function main() {
         title: "นาย",
         firstName: "ธนพล",
         lastName: "ลำดับตามหลัง",
-        announcementOrder: 2009,
+        announcementOrder: 2010,
         email: "c9@example.com",
         phone: "0800000009",
         schoolName: "โรงเรียนสาธิต พสวท.",
@@ -210,7 +210,7 @@ async function main() {
         title: "นาย",
         firstName: "บุญธรรม",
         lastName: "ตกคุณสมบัติ",
-        announcementOrder: 2010,
+        announcementOrder: 2009,
         email: "c10@example.com",
         phone: "0800000010",
         schoolName: "โรงเรียนสาธิต พสวท.",
@@ -318,16 +318,16 @@ async function main() {
 
   // Write exact exam scores designed for our tiebreaker chain
   const testScores = [
-    { examId: "EX-T01", announcementOrder: 2001, mathScore: 95.00, scienceScore: 95.00 }, // C1: Total 190 (Rank 1)
-    { examId: "EX-T02", announcementOrder: 2002, mathScore: 95.00, scienceScore: 85.00 }, // C2: Total 180, Math 95 (Rank 2)
-    { examId: "EX-T03", announcementOrder: 2003, mathScore: 85.00, scienceScore: 95.00 }, // C3: Total 180, Math 85 (Rank 3)
+    { examId: "EX-T01", announcementOrder: 2006, mathScore: 95.00, scienceScore: 95.00 }, // C1: Total 190 (Rank 1)
+    { examId: "EX-T02", announcementOrder: 2003, mathScore: 95.00, scienceScore: 85.00 }, // C2: Total 180, Math 95 (Rank 2)
+    { examId: "EX-T03", announcementOrder: 2005, mathScore: 85.00, scienceScore: 95.00 }, // C3: Total 180, Math 85 (Rank 3)
     { examId: "EX-T04", announcementOrder: 2004, mathScore: 85.00, scienceScore: 85.00 }, // C4: Total 170, Math GPA 4.00 (Rank 4)
-    { examId: "EX-T05", announcementOrder: 2005, mathScore: 85.00, scienceScore: 85.00 }, // C5: Total 170, Sci GPA 4.00 (Rank 5)
-    { examId: "EX-T06", announcementOrder: 2006, mathScore: 85.00, scienceScore: 85.00 }, // C6: Total 170, Eng GPA 4.00 (Rank 6)
-    { examId: "EX-T07", announcementOrder: 2007, mathScore: 85.00, scienceScore: 85.00 }, // C7: Total 170, GPAX 3.80 (Rank 7)
-    { examId: "EX-T08", announcementOrder: 2008, mathScore: 85.00, scienceScore: 85.00 }, // C8: Total 170, Order 2008 (Rank 8)
-    { examId: "EX-T09", announcementOrder: 2009, mathScore: 85.00, scienceScore: 85.00 }, // C9: Total 170, Order 2009 (Rank 9)
-    { examId: "EX-T10", announcementOrder: 2010, mathScore: 99.00, scienceScore: 99.00 }, // C10: Unqualified (Status submitted, not ranked)
+    { examId: "EX-T05", announcementOrder: 2001, mathScore: 85.00, scienceScore: 85.00 }, // C5: Total 170, Sci GPA 4.00 (Rank 5)
+    { examId: "EX-T06", announcementOrder: 2008, mathScore: 85.00, scienceScore: 85.00 }, // C6: Total 170, Eng GPA 4.00 (Rank 6)
+    { examId: "EX-T07", announcementOrder: 2002, mathScore: 85.00, scienceScore: 85.00 }, // C7: Total 170, GPAX 3.80 (Rank 7)
+    { examId: "EX-T08", announcementOrder: 2007, mathScore: 85.00, scienceScore: 85.00 }, // C8: Total 170, Order 2008 (Rank 8)
+    { examId: "EX-T09", announcementOrder: 2010, mathScore: 85.00, scienceScore: 85.00 }, // C9: Total 170, Order 2009 (Rank 9)
+    { examId: "EX-T10", announcementOrder: 2009, mathScore: 99.00, scienceScore: 99.00 }, // C10: Unqualified (Status submitted, not ranked)
   ];
 
   testScores.forEach((s) => {

@@ -30,6 +30,12 @@ function mapApplicationForClient(app: {
     mathGpa: app.mathGpa ? parseFloat(app.mathGpa) : null,
     scienceGpa: app.scienceGpa ? parseFloat(app.scienceGpa) : null,
     englishGpa: app.englishGpa ? parseFloat(app.englishGpa) : null,
+    submittedAt: app.submittedAt instanceof Date ? app.submittedAt.toISOString() : app.submittedAt,
+    reviewedAt: app.reviewedAt instanceof Date ? app.reviewedAt.toISOString() : app.reviewedAt,
+    rankedAt: app.rankedAt instanceof Date ? app.rankedAt.toISOString() : app.rankedAt,
+    exportedAt: app.exportedAt instanceof Date ? app.exportedAt.toISOString() : app.exportedAt,
+    createdAt: app.createdAt instanceof Date ? app.createdAt.toISOString() : app.createdAt,
+    updatedAt: app.updatedAt instanceof Date ? app.updatedAt.toISOString() : app.updatedAt,
     grades: app.grades.map((g) => ({
       ...g,
       credit: parseFloat(g.credit),
@@ -52,7 +58,7 @@ async function findOrCreateDraftApplication(nationalId: string) {
         title: "",
         firstName: "",
         lastName: "",
-        announcementOrder: 0,
+        announcementOrder: null,
         phone: "",
         guardianPhone: "",
         addressNo: "",
@@ -431,8 +437,8 @@ export async function submitOrUpdateApplication(input: unknown) {
 
         appId = existing.id;
 
-        // Determine next status: draft/rejected -> submitted on save
-        const nextStatus = (existing.status === "rejected" || existing.status === "draft") ? "submitted" : existing.status;
+        // Determine next status: draft/rejected/approved -> submitted on save
+        const nextStatus = (existing.status === "rejected" || existing.status === "draft" || existing.status === "approved") ? "submitted" : existing.status;
 
         // Update main application record
         await tx
@@ -460,7 +466,7 @@ export async function submitOrUpdateApplication(input: unknown) {
             mathGpa: gpaResult.mathGpa.toString(),
             scienceGpa: gpaResult.scienceGpa.toString(),
             englishGpa: gpaResult.englishGpa.toString(),
-            submittedAt: (existing.status === "draft" || existing.status === "rejected") ? new Date() : undefined,
+            submittedAt: (existing.status === "draft" || existing.status === "rejected" || existing.status === "approved") ? new Date() : undefined,
             rejectionReason: existing.status === "rejected" ? null : undefined,
             updatedAt: new Date(),
           })
