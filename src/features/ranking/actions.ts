@@ -271,6 +271,24 @@ export async function getRankedApplicantsAction(): Promise<RankedApplicantRecord
 }
 
 /**
+ * Prevent CSV/XLSX Formula Injection by prefixing values starting with =, +, -, @ with a single quote
+ */
+export function escapeExcelFormula<T>(value: T): T | string {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (
+      trimmed.startsWith("=") ||
+      trimmed.startsWith("+") ||
+      trimmed.startsWith("-") ||
+      trimmed.startsWith("@")
+    ) {
+      return `'${value}`;
+    }
+  }
+  return value;
+}
+
+/**
  * Exports ranked applicants to a base64 encoded Excel file.
  * Automatically marks the status as "exported".
  */
@@ -345,10 +363,10 @@ export async function exportRankedExcelAction(): Promise<{ success: boolean; dat
     list.forEach((item) => {
       const row = sheet.addRow({
         rank: item.rank,
-        examId: item.examId,
-        title: item.title,
-        fullName: `${item.firstName} ${item.lastName}`,
-        school: item.schoolName,
+        examId: escapeExcelFormula(item.examId),
+        title: escapeExcelFormula(item.title),
+        fullName: escapeExcelFormula(`${item.firstName} ${item.lastName}`),
+        school: escapeExcelFormula(item.schoolName),
         totalScore: item.totalExamScore,
         mathScore: item.examMathScore,
         sciScore: item.examScienceScore,

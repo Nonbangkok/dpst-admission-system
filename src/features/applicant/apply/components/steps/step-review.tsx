@@ -26,8 +26,6 @@ export function StepReview() {
     setConsentChecked,
     submitting,
     handleFinalSubmit,
-    isGradesFormFilled,
-    hasCourseCodeErrors,
     isSubmitted,
     stepValidities,
   } = useApplyForm();

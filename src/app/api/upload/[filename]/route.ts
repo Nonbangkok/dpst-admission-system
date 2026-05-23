@@ -85,12 +85,19 @@ export async function GET(
   try {
     const fileBuffer = await fs.readFile(filePath);
     
+    const isPdf = attachment.mimeType.toLowerCase() === "application/pdf";
+    const contentDisposition = isPdf
+      ? `attachment; filename="${encodeURIComponent(attachment.originalName)}"`
+      : `inline; filename="${encodeURIComponent(attachment.originalName)}"`;
+
     return new Response(fileBuffer, {
       status: 200,
       headers: {
         "Content-Type": attachment.mimeType,
-        "Content-Disposition": `inline; filename="${encodeURIComponent(attachment.originalName)}"`,
+        "Content-Disposition": contentDisposition,
         "Cache-Control": "private, no-store, must-revalidate",
+        "Content-Security-Policy": "default-src 'none'; sandbox;",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch {

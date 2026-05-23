@@ -81,8 +81,11 @@ import {
   toggleRegistrationClosedAction,
   runRankingAction,
   resetWorkflowAction,
+  exportRankedExcelAction,
+  escapeExcelFormula,
 } from "./actions";
 import { queryResult } from "@/db";
+import type { RankedApplicantRecord } from "./types";
 
 describe("Ranking Administrative Actions", () => {
   beforeEach(() => {
@@ -161,6 +164,62 @@ describe("Ranking Administrative Actions", () => {
       expect(res.success).toBe(true);
       expect(res.settings.isRegistrationClosed).toBe(false);
       expect(res.settings.isRanked).toBe(false);
+    });
+  });
+
+  describe("escapeExcelFormula", () => {
+    it("should prepend a single quote if string starts with = , + , - or @", () => {
+      expect(escapeExcelFormula("=SUM(A1:A10)")).toBe("'=SUM(A1:A10)");
+      expect(escapeExcelFormula("+123")).toBe("'+123");
+      expect(escapeExcelFormula("-456")).toBe("'-456");
+      expect(escapeExcelFormula("@Exploit")).toBe("'@Exploit");
+    });
+
+    it("should ignore trailing whitespaces and still detect formula triggers", () => {
+      expect(escapeExcelFormula("  =CMD  ")).toBe("'  =CMD  ");
+    });
+
+    it("should return the original value if it does not start with any formula triggers", () => {
+      expect(escapeExcelFormula("Somchai Deejai")).toBe("Somchai Deejai");
+      expect(escapeExcelFormula("4.00")).toBe("4.00");
+    });
+
+    it("should return non-string values as-is", () => {
+      expect(escapeExcelFormula(4.00)).toBe(4.00);
+      expect(escapeExcelFormula(true)).toBe(true);
+      expect(escapeExcelFormula(null)).toBe(null);
+    });
+  });
+
+  describe("exportRankedExcelAction", () => {
+    it("returns error if ranking is not processed yet", async () => {
+      mockSettings.isRanked = false;
+      const res = await exportRankedExcelAction();
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("ประมวลผลจัดอันดับ (Run Ranking) ก่อน");
+    });
+
+    it("should successfully generate base64 excel if ranked", async () => {
+      mockSettings.isRanked = true;
+      queryResult.data = [
+        {
+          id: 1,
+          firstName: "=CMD()",
+          lastName: "Deejai",
+          announcementOrder: 1,
+          mathGpa: "3.50",
+          scienceGpa: "3.60",
+          englishGpa: "3.70",
+          gpax: "3.80",
+          examMathScore: "45.00",
+          examScienceScore: "48.00",
+        } as unknown as RankedApplicantRecord
+      ];
+
+      const res = await exportRankedExcelAction();
+      expect(res.success).toBe(true);
+      expect(res.data).toBeDefined();
+      expect(typeof res.data).toBe("string");
     });
   });
 });

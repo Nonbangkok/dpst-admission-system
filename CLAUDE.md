@@ -4,6 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
+## CodeGraph Code Intelligence
+
+This project is pre-indexed with **CodeGraph** under `.codegraph/` to enable extremely fast, token-efficient code navigation.
+- Before searching the codebase manually with high-overhead `grep` or `find`/`glob`, query CodeGraph using your configured MCP tool or run `npx codegraph query "<search_term>"` / `npx codegraph context "<task_description>"`.
+- This provides instant symbol resolutions and traces reference chains with minimal token usage.
+
 ## Project
 
 DPST Admission Web — Next.js 16 (App Router, React 19) admission system for the พสวท. high-school program at Benchamarachuthit School. UI strings are Thai; code/comments are mixed Thai/English. PostgreSQL + Drizzle ORM, Zod validation, Tailwind v4 + shadcn/ui, ExcelJS for score import/export. See `README.md` for the Thai-language overview.
@@ -22,6 +28,10 @@ npx playwright test path/to/spec.ts   # run a single e2e spec
 npm run db:generate      # drizzle-kit generate (after schema changes)
 npm run db:migrate       # drizzle-kit migrate (apply migrations)
 docker-compose up -d     # local Postgres
+npm run codegraph:status # show CodeGraph index health and stats
+npm run codegraph:index  # rebuild/refresh the knowledge graph
+npx codegraph query "<q>"# search symbols in knowledge graph
+npx codegraph context "<t>"# retrieve task context from graph index
 ```
 
 `npm run db:migrate` uses `MIGRATION_DATABASE_URL` (DDL-capable role) per `drizzle.config.ts`; the runtime app connects via `DATABASE_URL` (DML-only role). Both must be set in `.env`.
