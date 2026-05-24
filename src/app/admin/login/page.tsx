@@ -40,38 +40,28 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center relative overflow-hidden px-4 font-sans select-none">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 flex flex-col justify-center items-center relative overflow-hidden px-4 font-sans select-none">
       {/* Premium Ambient Background Effects */}
-      <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] sm:w-[500px] sm:h-[500px] bg-indigo-600/25 rounded-full blur-[100px] pointer-events-none animate-pulse" />
-      <div className="absolute bottom-1/4 right-1/4 translate-x-1/2 translate-y-1/2 w-[350px] h-[350px] sm:w-[500px] sm:h-[500px] bg-purple-600/20 rounded-full blur-[100px] pointer-events-none animate-pulse" />
+      <div className="pointer-events-none absolute inset-0 opacity-45 dpst-grid-pattern z-0" />
+      <div className="pointer-events-none absolute -top-48 -left-36 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl dark:bg-indigo-500/15 z-0" />
+      <div className="pointer-events-none absolute -right-36 top-36 h-96 w-96 rounded-full bg-emerald-400/8 blur-3xl dark:bg-emerald-500/8 z-0" />
 
       {/* Decorative Top Border Line */}
       <div className="absolute top-0 left-0 w-full h-[3px] bg-linear-to-r from-blue-500 via-indigo-500 to-purple-500" />
 
-      <div className="w-full max-w-md z-10 space-y-8 animate-in fade-in zoom-in-95 duration-500">
-        {/* Header Icon & Title */}
-        <div className="text-center space-y-3">
-          <div className="inline-flex p-3 bg-linear-to-tr from-indigo-600 to-purple-600 rounded-3xl text-white shadow-xl shadow-indigo-950/50 mb-2 ring-1 ring-white/20">
-            <GraduationCap className="h-9 w-9 sm:h-10 sm:w-10 animate-bounce-slow" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
-            ระบบแผงควบคุมเจ้าหน้าที่
-          </h1>
-          <p className="text-sm font-semibold text-slate-400">
-            ศูนย์รับสมัครโครงการ พสวท. โรงเรียนเบญจมราชูทิศ
-          </p>
+      <div className="w-full max-w-md z-10 space-y-7 animate-in fade-in zoom-in-95 duration-500">
+        {/* Centered Brand Logos Stacked Vertically */}
+        <div className="flex flex-col items-center gap-4 select-none">
+          <img src="/dpste_logo.png" alt="Royal & School Emblems" className="h-14 sm:h-16 w-auto object-contain" />
+          <img src="/dpste.png" alt="DPST Logo Text" className="h-8 sm:h-10 w-auto object-contain" />
         </div>
 
-        {/* Glassmorphic Login Card */}
-        <div className="backdrop-blur-xl bg-slate-900/60 border border-white/10 rounded-3xl p-8 sm:p-10 shadow-2xl shadow-black/80 space-y-6">
-          <div className="space-y-1.5 text-center">
-            <h2 className="text-xl font-bold text-white">เข้าสู่ระบบ (Administrator)</h2>
-            <p className="text-xs text-slate-500">กรุณาระบุบัญชีผู้ดูแลเพื่อดำเนินรายการทางวิชาการ</p>
-          </div>
+        {/* Homepage-styled Glassmorphic Login Card */}
+        <div className="bg-white/80 dark:bg-zinc-900/60 border border-slate-200/80 dark:border-zinc-800/80 rounded-3xl p-8 sm:p-10 shadow-xl shadow-slate-900/5 dark:shadow-black/35 backdrop-blur-xl space-y-6">
 
           {errorMsg && (
-            <div className="flex items-start gap-2.5 bg-rose-950/40 border border-rose-500/30 text-rose-200 p-3.5 rounded-2xl text-xs sm:text-sm animate-in shake duration-300">
-              <ShieldAlert className="h-5 w-5 text-rose-400 shrink-0" />
+            <div className="flex items-start gap-2.5 bg-rose-50 border border-rose-200 text-rose-700 p-3.5 rounded-2xl text-xs sm:text-sm animate-in shake duration-300 dark:bg-rose-950/20 dark:border-rose-500/30 dark:text-rose-200">
+              <ShieldAlert className="h-5 w-5 text-rose-500 dark:text-rose-400 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -79,11 +69,11 @@ export default function AdminLoginPage() {
           <form onSubmit={handleLogin} className="space-y-5">
             {/* Username Field */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300 block pl-1">
+              <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block pl-1">
                 ชื่อผู้ใช้งาน
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 dark:text-zinc-500">
                   <User className="h-4 w-4" />
                 </span>
                 <input
@@ -93,18 +83,18 @@ export default function AdminLoginPage() {
                   disabled={isPending}
                   required
                   placeholder="admin"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-950/50 border border-white/10 rounded-2xl text-white text-sm placeholder-slate-600 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/80 transition-all duration-200"
+                  className="w-full pl-10 pr-4 py-3 bg-white/50 dark:bg-zinc-950/30 border border-slate-200 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-zinc-100 text-sm placeholder-slate-400 dark:placeholder-zinc-650 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all duration-200"
                 />
               </div>
             </div>
 
             {/* Password Field */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300 block pl-1">
+              <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block pl-1">
                 รหัสผ่าน
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 dark:text-zinc-500">
                   <Lock className="h-4 w-4" />
                 </span>
                 <input
@@ -114,12 +104,12 @@ export default function AdminLoginPage() {
                   disabled={isPending}
                   required
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-10 py-3 bg-slate-950/50 border border-white/10 rounded-2xl text-white text-sm placeholder-slate-600 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/80 transition-all duration-200"
+                  className="w-full pl-10 pr-10 py-3 bg-white/50 dark:bg-zinc-950/30 border border-slate-200 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-zinc-100 text-sm placeholder-slate-400 dark:placeholder-zinc-650 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all duration-200"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-300 focus:outline-hidden transition-colors"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-350 focus:outline-hidden transition-colors"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -130,7 +120,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={isPending}
-              className="w-full mt-2 py-3.5 px-4 bg-linear-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.98] text-white font-bold text-sm rounded-2xl transition-all duration-200 cursor-pointer shadow-lg shadow-indigo-900/40 hover:shadow-indigo-800/40 flex items-center justify-center gap-2"
+              className="w-full mt-2 py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-2xl transition-all duration-200 cursor-pointer shadow-lg shadow-indigo-500/18 hover:shadow-indigo-500/25 flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
             >
               {isPending ? (
                 <>
@@ -138,7 +128,7 @@ export default function AdminLoginPage() {
                   <span>กำลังตรวจสอบข้อมูล...</span>
                 </>
               ) : (
-                <span>เข้าสู่แผงควบคุม</span>
+                <span>เข้าสู่ระบบ</span>
               )}
             </button>
           </form>
@@ -148,7 +138,7 @@ export default function AdminLoginPage() {
         <div className="text-center">
           <button
             onClick={() => router.push("/")}
-            className="text-xs font-semibold text-slate-500 hover:text-slate-300 transition-colors"
+            className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 transition-colors"
           >
             ← กลับสู่หน้าหลักระบบรับสมัคร
           </button>

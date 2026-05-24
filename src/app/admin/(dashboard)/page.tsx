@@ -61,12 +61,6 @@ export default async function AdminDashboardPage() {
             แดชบอร์ดภาพรวมระบบ
             <TrendingUp className="h-6 w-6 text-indigo-500" />
           </h1>
-          <p className="text-sm font-semibold text-slate-500 dark:text-zinc-400 mt-1">
-            สรุปข้อมูลสถิติใบสมัคร ผลการเรียนเฉลี่ย และสถานะการจัดอันดับ พสวท. ปีการศึกษา 2569
-          </p>
-        </div>
-        <div className="text-xs bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 px-4 py-2 rounded-2xl border border-indigo-100 dark:border-indigo-950/50 font-bold self-start md:self-auto">
-          อัปเดตแบบเรียลไทม์ (Human-in-the-Loop)
         </div>
       </div>
 

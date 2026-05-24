@@ -243,7 +243,7 @@ export default function WebsiteHomePage() {
             <div>
               <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">ติดต่อเรา</h2>
               <p className="text-slate-600 dark:text-zinc-400 text-sm mt-1.5">
-                มีข้อสงสัยเกี่ยวกับระบบรับสมัครออนไลน์ หรือเกณฑ์การรับสมัครโครงการเรียน สามารถติดต่อโดยตรงได้ที่โรงเรียน
+                มีข้อสงสัยเกี่ยวกับระบบรับสมัครออนไลน์ หรือเกณฑ์การรับสมัครโครงการเรียน สามารถติดต่อโดยตรงได้ที่โครงการ
               </p>
             </div>
 
@@ -287,7 +287,7 @@ export default function WebsiteHomePage() {
             </div>
 
             <div className="border-t border-slate-200 dark:border-zinc-800 pt-6 text-[11px] text-slate-400 dark:text-zinc-500 font-bold">
-              © {new Date().getFullYear()} ศูนย์ พสวท. โรงเรียนเบญจมราชูทิศ. All rights reserved.
+              © {new Date().getFullYear()} DPSTE BENJAMA. ALL RIGHTS RESERVED. CONTRIBUTE BY KITTITOUCH T.
             </div>
           </div>
         </div>

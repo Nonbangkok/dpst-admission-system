@@ -37,9 +37,6 @@ export default function ExcelImportClient() {
           นำเข้าคะแนนสอบรอบแรก พสวท.
           <FileSpreadsheet className="h-7 w-7 text-indigo-500" />
         </h1>
-        <p className="text-sm font-semibold text-slate-500 dark:text-zinc-400 mt-1">
-          นำเข้าตารางผลคะแนนสอบรอบแรก (คณิต-วิทย์) ในรูปแบบไฟล์ Excel (.xlsx) เพื่อเตรียมประมวลผลจัดเรียง Ranking คัดเลือก
-        </p>
       </div>
 
       {/* Global Toast Banners */}

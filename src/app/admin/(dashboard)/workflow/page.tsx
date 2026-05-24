@@ -15,9 +15,6 @@ export default async function AdminWorkflowPage() {
         <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">
           แผงควบคุมสถานะและระบบจัดอันดับคัดเลือก
         </h1>
-        <p className="text-sm font-semibold text-slate-500 dark:text-zinc-400 mt-1">
-          ปิดรับสมัครชั่วคราว ดำเนินการล็อกข้อมูล (Freeze) ประมวลผลอันดับตามกติกาทีละเฟส และดาวน์โหลดรายงานสรุป พสวท.
-        </p>
       </div>
 
       <WorkflowClient settings={settings} initialRanked={rankedApplicants} />

@@ -108,9 +108,6 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
             ตรวจสอบข้อมูลและเอกสารใบสมัคร
             <FileSearch className="h-6.5 w-6.5 text-indigo-500" />
           </h1>
-          <p className="text-sm font-semibold text-slate-500 dark:text-zinc-400 mt-1">
-            ค้นหาผู้สมัคร เปรียบเทียบข้อมูลผลการเรียนกับเอกสาร ปพ.1 แนบ พร้อมดำเนินการตรวจสอบพิจารณา
-          </p>
         </div>
         <Link
           href="/admin/review"
@@ -219,7 +216,7 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
                         href={`/admin/review/${app.id}`}
                         className="inline-flex items-center justify-center px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:hover:bg-indigo-950/55 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-xl transition-all duration-200"
                       >
-                        ตรวจทานแบบ Canvas
+                        ตรวจสอบ
                       </Link>
                     </td>
                   </tr>

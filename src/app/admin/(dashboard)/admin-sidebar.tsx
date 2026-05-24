@@ -103,16 +103,17 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
       >
         <div className="flex flex-col">
           {/* Logo Brand Header */}
-          <div className="p-6 border-b border-white/10 flex items-center gap-3">
-            <div className="p-2 bg-linear-to-tr from-indigo-500 to-purple-500 rounded-xl shadow-lg shadow-indigo-950/50">
-              <GraduationCap className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h1 className="font-extrabold text-base tracking-wide text-white">พสวท. เบญจมฯ</h1>
-              <p className="text-[10px] font-semibold text-indigo-400 uppercase tracking-widest">
-                เจ้าหน้าที่ดูแลระบบ
-              </p>
-            </div>
+          <div className="p-6 border-b border-white/10 flex items-center gap-3 select-none">
+            <img
+              src="/dpste_logo.png"
+              alt="Royal & School Emblems"
+              className="h-10 w-auto object-contain"
+            />
+            <img
+              src="/dpste.png"
+              alt="DPST Logo Text"
+              className="h-7 w-auto object-contain"
+            />
           </div>
 
           {/* Navigation Links */}

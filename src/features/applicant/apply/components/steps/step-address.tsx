@@ -74,7 +74,7 @@ export function StepAddress() {
           <FieldError name="guardianPhone" />
         </div>
         <div className="sm:col-span-1">
-          <Label className={formStyles.fieldLabel}>อีเมล (ถ้ามี)</Label>
+          <Label className={formStyles.fieldLabel}>อีเมล</Label>
           <Input
             type="email"
             placeholder="กรอกอีเมล"
