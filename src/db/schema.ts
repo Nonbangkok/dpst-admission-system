@@ -210,4 +210,45 @@ export const loginAttempts = pgTable("login_attempts", {
   uniqueIndex("login_attempts_ip_address_unique").on(table.ipAddress),
 ]);
 
+// 9. News Posts Table
+export const newsPosts = pgTable("news_posts", {
+  id: serial("id").primaryKey(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// 10. News Images Table (Supports multiple images per post)
+export const newsImages = pgTable("news_images", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id")
+    .notNull()
+    .references(() => newsPosts.id, { onDelete: "cascade" }),
+  originalName: text("original_name").notNull(),
+  storedName: text("stored_name").notNull(),
+  mimeType: varchar("mime_type", { length: 100 }).notNull(),
+  fileSize: integer("file_size").notNull(),
+  orderIndex: integer("order_index").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// 11. News Relations Definitions
+export const newsPostsRelations = relations(newsPosts, ({ many }) => ({
+  images: many(newsImages),
+}));
+
+export const newsImagesRelations = relations(newsImages, ({ one }) => ({
+  post: one(newsPosts, {
+    fields: [newsImages.postId],
+    references: [newsPosts.id],
+  }),
+}));
+
+
 

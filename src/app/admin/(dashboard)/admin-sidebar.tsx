@@ -13,7 +13,8 @@ import {
   Menu,
   X,
   GraduationCap,
-  ChevronRight
+  ChevronRight,
+  Newspaper
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -41,6 +42,13 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
       exact: false,
     },
     {
+      name: "จัดการข่าวสาร",
+      href: "/admin/news",
+      icon: Newspaper,
+      desc: "โพสต์ประกาศพร้อมรูปภาพประกอบ",
+      exact: false,
+    },
+    {
       name: "นำเข้าคะแนนภายนอก",
       href: "/admin/import",
       icon: Upload,
@@ -55,6 +63,7 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
       exact: false,
     },
   ];
+
 
   const handleLogout = async () => {
     if (confirm("คุณต้องการออกจากระบบรับสมัครใช่หรือไม่?")) {

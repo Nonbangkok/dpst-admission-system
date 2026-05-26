@@ -130,7 +130,7 @@ describe("Applicant Actions", () => {
       expect(res.success).toBe(true);
       expect(res.isNew).toBe(true);
       expect(res.application).toBeDefined();
-      expect(res.application?.nationalId).toBe("1200100412340");
+      expect((res.application as any)?.nationalId).toBe("1200100412340");
     });
 
     it("loads candidate data and checks locking if application already exists", async () => {
@@ -223,7 +223,7 @@ describe("Applicant Actions", () => {
             }),
           }),
         };
-        return (callback as (tx: typeof mockTx) => unknown)(mockTx);
+        return (callback as unknown as (tx: typeof mockTx) => unknown)(mockTx);
       });
 
       const res = await submitOrUpdateApplication(validFormInput);
@@ -256,7 +256,7 @@ describe("Applicant Actions", () => {
       };
 
       vi.mocked(db.transaction).mockImplementation(async (callback) => {
-        return (callback as (tx: typeof mockTx) => unknown)(mockTx);
+        return (callback as unknown as (tx: typeof mockTx) => unknown)(mockTx);
       });
 
       const res = await submitOrUpdateApplication(validFormInput);

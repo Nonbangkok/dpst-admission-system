@@ -23,9 +23,9 @@ export function Navbar() {
   }, []);
 
   const navLinks = [
-    { label: "ข่าวสาร", href: "/#news" },
+    { label: "ข่าวสาร", href: "/news", activeOn: ["/news"] },
     { label: "การรับสมัคร", href: "/admission", activeOn: ["/admission", "/apply", "/status"] },
-    { label: "ติดต่อ", href: "/#contact" },
+    { label: "ติดต่อ", href: "/contact", activeOn: ["/contact"] },
   ];
 
   const handleLinkClick = (href: string) => {

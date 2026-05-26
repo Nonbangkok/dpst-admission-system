@@ -22,6 +22,7 @@ vi.mock("@/db", () => ({
           originalName: "photo.png",
           storedName: "2f9faf52-af31-41df-8ae2-d29eac2d9bcb.png",
           mimeType: "image/png",
+          createdAt: new Date(),
         }),
       },
       applications: {
@@ -63,6 +64,7 @@ describe("API GET Upload Route", () => {
       storedName: "2f9faf52-af31-41df-8ae2-d29eac2d9bcb.png",
       mimeType: "image/png",
       fileSize: 100,
+      createdAt: new Date(),
     });
 
     const req = new Request("http://localhost:3000/api/upload/2f9faf52-af31-41df-8ae2-d29eac2d9bcb.png");
@@ -85,6 +87,7 @@ describe("API GET Upload Route", () => {
       storedName: "2f9faf52-af31-41df-8ae2-d29eac2d9bcb.pdf",
       mimeType: "application/pdf",
       fileSize: 200,
+      createdAt: new Date(),
     });
 
     const req = new Request("http://localhost:3000/api/upload/2f9faf52-af31-41df-8ae2-d29eac2d9bcb.pdf");

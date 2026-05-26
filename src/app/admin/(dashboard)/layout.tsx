@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
       <AdminSidebar username={session.username} />
 
       {/* Main Content Area */}
-      <main className="flex-1 h-full w-full overflow-hidden transition-all duration-300">
+      <main className="flex-1 h-full w-full overflow-y-auto transition-all duration-300">
         {children}
       </main>
     </div>

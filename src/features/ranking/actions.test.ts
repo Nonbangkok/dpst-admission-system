@@ -84,7 +84,8 @@ import {
   exportRankedExcelAction,
 } from "./actions";
 import { escapeExcelFormula } from "./utils";
-import { queryResult } from "@/db";
+import * as dbModule from "@/db";
+const queryResult = (dbModule as any).queryResult;
 import type { RankedApplicantRecord } from "./types";
 
 describe("Ranking Administrative Actions", () => {
@@ -101,7 +102,7 @@ describe("Ranking Administrative Actions", () => {
       expect(mockSettings.isRegistrationClosed).toBe(false);
       const res = await toggleRegistrationClosedAction();
       expect(res.success).toBe(true);
-      expect(res.settings.isRegistrationClosed).toBe(true);
+      expect(res.settings!.isRegistrationClosed).toBe(true);
       expect(mockSettings.isRegistrationClosed).toBe(true);
     });
   });
@@ -148,7 +149,7 @@ describe("Ranking Administrative Actions", () => {
       const res = await runRankingAction();
       expect(res.success).toBe(true);
       expect(res.count).toBe(2);
-      expect(res.settings.isRanked).toBe(true);
+      expect(res.settings!.isRanked).toBe(true);
       expect(mockSettings.isRanked).toBe(true);
     });
   });
@@ -162,8 +163,8 @@ describe("Ranking Administrative Actions", () => {
 
       const res = await resetWorkflowAction();
       expect(res.success).toBe(true);
-      expect(res.settings.isRegistrationClosed).toBe(false);
-      expect(res.settings.isRanked).toBe(false);
+      expect(res.settings!.isRegistrationClosed).toBe(false);
+      expect(res.settings!.isRanked).toBe(false);
     });
   });
 

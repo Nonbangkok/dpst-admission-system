@@ -1,5 +1,6 @@
 "use client";
 
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Sparkles,
@@ -14,13 +15,67 @@ import {
   GraduationCap,
   ChevronRight,
   FileSpreadsheet,
+  ChevronLeft,
+  X,
+  Newspaper,
+  Loader2,
 } from "lucide-react";
 import { Navbar } from "@/components/shared/navbar";
 import { ContactFab } from "@/components/shared/contact-fab";
+import { Footer } from "@/components/shared/footer";
 import { SectionHeading } from "@/components/common/section-heading";
 import formStyles from "@/styles/form.module.css";
+import { getNewsPosts } from "@/features/news/actions";
 
 export default function WebsiteHomePage() {
+  const [dbPosts, setDbPosts] = useState<any[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState(true);
+
+  // Lightbox state
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxImages, setLightboxImages] = useState<string[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+
+  useEffect(() => {
+    async function loadNews() {
+      try {
+        const res = await getNewsPosts();
+        if (res.success && res.posts && res.posts.length > 0) {
+          setDbPosts(res.posts);
+        }
+      } catch (err) {
+        console.error("Failed to fetch news posts:", err);
+      } finally {
+        setLoadingPosts(false);
+      }
+    }
+    loadNews();
+  }, []);
+
+  const openLightbox = (postImages: any[], initialIndex: number) => {
+    const urls = postImages.map((img) => `/api/news-images/${img.storedName}`);
+    setLightboxImages(urls);
+    setLightboxIndex(initialIndex);
+    setLightboxOpen(true);
+  };
+
+  const handlePrevImage = () => {
+    setLightboxIndex((prev) => (prev === 0 ? lightboxImages.length - 1 : prev - 1));
+  };
+
+  const handleNextImage = () => {
+    setLightboxIndex((prev) => (prev === lightboxImages.length - 1 ? 0 : prev + 1));
+  };
+
+  const formatThaiDate = (dateStr: string) => {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString("th-TH", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
   const newsItems = [
     {
       date: "15 พ.ค. 2026",
@@ -44,6 +99,7 @@ export default function WebsiteHomePage() {
       badgeColor: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
     },
   ];
+
 
   return (
     <div className="relative min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-200 overflow-hidden font-sans font-prompt">
@@ -192,109 +248,334 @@ export default function WebsiteHomePage() {
       </section>
 
       {/* News Section */}
-      <section id="news" className="relative z-10 py-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto space-y-12">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+      <section id="news" className="relative z-10 py-20 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-12">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-slate-200/50 dark:border-zinc-800 pb-6">
           <div>
             <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">ข่าวสารประชาสัมพันธ์</h2>
             <p className="text-slate-600 dark:text-zinc-400 text-sm mt-1.5">ข่าวสารอัปเดต ประกาศ และปฏิทินกิจกรรมการคัดเลือก</p>
           </div>
           <Link
-            href="/admission"
+            href="/news"
             className="inline-flex items-center gap-1.5 text-sm font-black text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 shrink-0"
           >
-            เข้าดูขั้นตอนการรับสมัครทั้งหมด
+            ดูข่าวสารทั้งหมด
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8">
-          {newsItems.map((item, idx) => (
-            <article
-              key={idx}
-              className="group rounded-3xl border border-slate-200/60 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 overflow-hidden shadow-sm hover:shadow-md transition-all duration-300"
-            >
-              <div className="p-6 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`text-[10px] font-black px-2.5 py-1 rounded-full ${item.badgeColor}`}>
-                    {item.category}
-                  </span>
-                  <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-bold">{item.date}</span>
+        {loadingPosts ? (
+          <div className="flex flex-col items-center justify-center py-20 border border-slate-200/50 dark:border-zinc-850 rounded-3xl bg-white/40 dark:bg-zinc-900/10 backdrop-blur-xs text-slate-400">
+            <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+            <p className="text-xs font-semibold mt-3 text-slate-500 dark:text-zinc-450">กำลังโหลดข่าวสาร...</p>
+          </div>
+        ) : dbPosts.length > 0 ? (
+          <div className="space-y-8">
+            {dbPosts.slice(0, 3).map((post) => (
+              <article
+                key={post.id}
+                className="bg-white dark:bg-zinc-900/40 border border-slate-200/60 dark:border-zinc-850 rounded-3xl p-6 sm:p-8 shadow-sm hover:shadow-md transition-all duration-300 space-y-4"
+              >
+                {/* Post Header */}
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center font-bold text-sm text-white select-none shrink-0 ring-2 ring-indigo-500/10">
+                    B
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="text-sm font-black text-slate-900 dark:text-white">
+                        โครงการ พสวท. โรงเรียนเบญจมราชูทิศ
+                      </h4>
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/40 dark:border-indigo-900/40 px-2 py-0.5 text-[9px] font-black text-indigo-700 dark:text-indigo-300">
+                        แอดมิน
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 dark:text-zinc-500 font-bold mt-0.5">
+                      {formatThaiDate(post.createdAt)}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="space-y-2">
-                  <h3 className="text-base font-black text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors duration-200 line-clamp-2">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-3 leading-relaxed">
-                    {item.description}
-                  </p>
-                </div>
+                {/* Post Text */}
+                <ExpandableText text={post.content} />
+
+                {/* Post Images collage */}
+                {post.images && post.images.length > 0 && (
+                  <PostImagesCollage
+                    images={post.images}
+                    onImageClick={(idx) => openLightbox(post.images, idx)}
+                  />
+                )}
+              </article>
+            ))}
+
+            {dbPosts.length > 3 && (
+              <div className="text-center pt-4">
+                <Link
+                  href="/news"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-850/80 text-slate-700 dark:text-zinc-300 font-bold text-sm hover:scale-[1.02] active:scale-[0.98] transition-all"
+                >
+                  ดูประกาศข่าวสารทั้งหมด
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
-            </article>
-          ))}
-        </div>
+            )}
+          </div>
+        ) : (
+          /* Static Fallback when database has no news yet */
+          <div className="grid md:grid-cols-3 gap-8">
+            {newsItems.map((item, idx) => (
+              <article
+                key={idx}
+                className="group rounded-3xl border border-slate-200/60 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 overflow-hidden shadow-sm hover:shadow-md transition-all duration-300"
+              >
+                <div className="p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[10px] font-black px-2.5 py-1 rounded-full ${item.badgeColor}`}>
+                      {item.category}
+                    </span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-bold">{item.date}</span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-base font-black text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors duration-200 line-clamp-2">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-3 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Contact Section */}
-      <section id="contact" className="relative z-10 py-20 bg-slate-100/60 dark:bg-zinc-900/45 border-t border-slate-200/60 dark:border-zinc-800/80 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-6xl mx-auto grid md:grid-cols-12 gap-12">
-          {/* Map and General details */}
-          <div className="md:col-span-7 space-y-8">
-            <div>
-              <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">ติดต่อเรา</h2>
-              <p className="text-slate-600 dark:text-zinc-400 text-sm mt-1.5">
-                มีข้อสงสัยเกี่ยวกับระบบรับสมัครออนไลน์ หรือเกณฑ์การรับสมัครโครงการเรียน สามารถติดต่อโดยตรงได้ที่โครงการ
-              </p>
-            </div>
 
-            <div className="space-y-4 text-xs">
-              <div className="flex gap-3">
-                <MapPin className="h-5 w-5 text-indigo-500 shrink-0" />
-                <div>
-                  <p className="font-bold text-slate-900 dark:text-white">ศูนย์โครงการ พสวท. โรงเรียนเบญจมราชูทิศ</p>
-                  <p className="text-slate-500 dark:text-zinc-400 mt-1">เลขที่ 158 หมู่ 5 ถนนอ้อมค่ายวชิราวุธ ตำบลปากพูน อำเภอเมือง จังหวัดนครศรีธรรมราช 80000</p>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <Phone className="h-5 w-5 text-indigo-500 shrink-0" />
-                <div>
-                  <p className="font-bold text-slate-900 dark:text-white">เบอร์โทรศัพท์ติดต่อ</p>
-                  <p className="text-slate-500 dark:text-zinc-400 mt-1">075-341-375 หรือ 075-343-855 (ในวันและเวลาราชการ)</p>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <Mail className="h-5 w-5 text-indigo-500 shrink-0" />
-                <div>
-                  <p className="font-bold text-slate-900 dark:text-white">อีเมลฝ่ายวิชาการโครงการพิเศษ</p>
-                  <p className="text-slate-500 dark:text-zinc-400 mt-1">admission@benjama.ac.th</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick links & Logo */}
-          <div className="md:col-span-5 flex flex-col justify-between space-y-8">
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <img src="/dpste_logo.png" alt="Emblems" className="h-12 w-auto object-contain" />
-                <img src="/dpste.png" alt="DPST Text" className="h-9 w-auto object-contain" />
-              </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed font-semibold">
-                โครงการพัฒนาและส่งเสริมผู้มีความสามารถพิเศษทางวิทยาศาสตร์และเทคโนโลยี ศูนย์โรงเรียนเบญจมราชูทิศ นครศรีธรรมราช
-              </p>
-            </div>
-
-            <div className="border-t border-slate-200 dark:border-zinc-800 pt-6 text-[11px] text-slate-400 dark:text-zinc-500 font-bold">
-              © {new Date().getFullYear()} DPSTE BENJAMA. ALL RIGHTS RESERVED. CONTRIBUTE BY KITTITOUCH T.
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Footer Section */}
+      <Footer />
 
       {/* Floating Action Button for social chat (Messenger & Facebook) */}
       <ContactFab />
+
+      {/* Lightbox fullscreen viewer */}
+      <Lightbox
+        isOpen={lightboxOpen}
+        images={lightboxImages}
+        currentIndex={lightboxIndex}
+        onClose={() => setLightboxOpen(false)}
+        onPrev={handlePrevImage}
+        onNext={handleNextImage}
+      />
     </div>
   );
 }
+
+// ==========================================
+// News Helper Components (Facebook-style Feed)
+// ==========================================
+
+function ExpandableText({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const maxLength = 280;
+
+  if (text.length <= maxLength) {
+    return (
+      <p className="text-slate-700 dark:text-zinc-300 text-sm leading-relaxed font-sans whitespace-pre-line">
+        {text}
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-slate-700 dark:text-zinc-300 text-sm leading-relaxed font-sans whitespace-pre-line">
+        {expanded ? text : `${text.substring(0, maxLength)}...`}
+      </p>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="text-[11px] font-black text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer"
+      >
+        {expanded ? "แสดงน้อยลง" : "ดูเพิ่มเติม"}
+      </button>
+    </div>
+  );
+}
+
+function PostImagesCollage({
+  images,
+  onImageClick,
+}: {
+  images: any[];
+  onImageClick: (idx: number) => void;
+}) {
+  const count = images.length;
+  if (count === 0) return null;
+
+  if (count === 1) {
+    return (
+      <div
+        onClick={() => onImageClick(0)}
+        className="relative w-full rounded-2xl overflow-hidden cursor-pointer border border-slate-100 dark:border-zinc-800/80 bg-slate-100/50 dark:bg-zinc-900/30 flex items-center justify-center max-h-[550px]"
+      >
+        <img
+          src={`/api/news-images/${images[0].storedName}`}
+          alt="Post attachment"
+          className="w-full h-auto max-h-[550px] object-contain hover:scale-[1.005] transition-transform duration-300"
+        />
+      </div>
+    );
+  }
+
+  if (count === 2) {
+    return (
+      <div className="grid grid-cols-2 gap-2 rounded-2xl overflow-hidden border border-slate-100 dark:border-zinc-800/80 h-[220px] sm:h-[300px] lg:h-[340px]">
+        {images.map((img, idx) => (
+          <div
+            key={img.storedName}
+            onClick={() => onImageClick(idx)}
+            className="relative cursor-pointer bg-slate-100 dark:bg-zinc-950 overflow-hidden h-full"
+          >
+            <img
+              src={`/api/news-images/${img.storedName}`}
+              alt="Post attachment"
+              className="object-cover object-center w-full h-full hover:scale-102 transition-transform duration-300"
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-3 gap-2 rounded-2xl overflow-hidden border border-slate-100 dark:border-zinc-800/80 h-[260px] sm:h-[360px] lg:h-[400px]">
+      {/* Left Side: 1 Large Image */}
+      <div
+        onClick={() => onImageClick(0)}
+        className="col-span-2 cursor-pointer bg-slate-100 dark:bg-zinc-950 overflow-hidden h-full"
+      >
+        <img
+          src={`/api/news-images/${images[0].storedName}`}
+          alt="Post attachment"
+          className="object-cover object-center w-full h-full hover:scale-102 transition-transform duration-300"
+        />
+      </div>
+      {/* Right Side: 2 Small Images stacked */}
+      <div className="col-span-1 grid grid-rows-2 gap-2 h-full">
+        <div
+          onClick={() => onImageClick(1)}
+          className="relative cursor-pointer bg-slate-100 dark:bg-zinc-950 overflow-hidden h-full"
+        >
+          <img
+            src={`/api/news-images/${images[1].storedName}`}
+            alt="Post attachment"
+            className="object-cover object-center w-full h-full hover:scale-102 transition-transform duration-300"
+          />
+        </div>
+        <div
+          onClick={() => onImageClick(2)}
+          className="relative cursor-pointer bg-slate-100 dark:bg-zinc-950 overflow-hidden h-full group"
+        >
+          <img
+            src={`/api/news-images/${images[2].storedName}`}
+            alt="Post attachment"
+            className="object-cover object-center w-full h-full hover:scale-102 transition-transform duration-300"
+          />
+          {count > 3 ? (
+            <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white font-black text-xs sm:text-sm group-hover:bg-black/55 transition-colors font-prompt">
+              +{count - 3} รูปภาพ
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Lightbox({
+  isOpen,
+  images,
+  currentIndex,
+  onClose,
+  onPrev,
+  onNext,
+}: {
+  isOpen: boolean;
+  images: string[];
+  currentIndex: number;
+  onClose: () => void;
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowLeft") onPrev();
+      if (e.key === "ArrowRight") onNext();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose, onPrev, onNext]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex items-center justify-center animate-in fade-in duration-200 cursor-zoom-out"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center text-white z-10 bg-gradient-to-b from-black/50 to-transparent"
+      >
+        <span className="text-xs font-bold font-prompt">
+          รูปภาพที่ {currentIndex + 1} จาก {images.length}
+        </span>
+        <button
+          onClick={onClose}
+          className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer transition-all"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {images.length > 1 && (
+        <>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onPrev();
+            }}
+            className="absolute left-4 p-3 rounded-full bg-white/5 hover:bg-white/15 text-white cursor-pointer z-10 transition-all select-none"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onNext();
+            }}
+            className="absolute right-4 p-3 rounded-full bg-white/5 hover:bg-white/15 text-white cursor-pointer z-10 transition-all select-none"
+          >
+            <ChevronRight className="h-6 w-6" />
+          </button>
+        </>
+      )}
+
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="max-w-4xl max-h-[80vh] px-4 flex items-center justify-center overflow-hidden cursor-default"
+      >
+        <img
+          src={images[currentIndex]}
+          alt={`Gallery image ${currentIndex}`}
+          className="object-contain max-w-full max-h-[80vh] rounded-xl select-none animate-in zoom-in-95 duration-200"
+        />
+      </div>
+    </div>
+  );
+}
+
