@@ -16,6 +16,62 @@ import {
 } from "@/server/auth/session";
 import { getSystemSettings } from "@/lib/system-settings";
 
+function parseDatabaseError(error: unknown, defaultMessage: string): string {
+  if (error instanceof Error) {
+    const errMsg = error.message || "";
+    
+    // 1. Unique Constraints
+    if (errMsg.includes("applications_announcement_order_unique") || errMsg.includes("announcement_order")) {
+      return "ลำดับประกาศผลสอบรอบแรกนี้ถูกใช้งานในระบบแล้ว กรุณาตรวจสอบเลขลำดับที่ถูกต้องของคุณจากประกาศผลสอบรอบแรก";
+    }
+    if (errMsg.includes("applications_national_id_unique") || errMsg.includes("national_id")) {
+      return "เลขประจำตัวประชาชนนี้มีอยู่ในระบบแล้ว หากคุณเคยลงทะเบียนแล้วกรุณาเข้าสู่ระบบด้วยเลขประจำตัวประชาชนเพื่อเข้าใช้งาน";
+    }
+    
+    // 2. Value Too Long (String limit exceeded)
+    if (errMsg.includes("value too long") || errMsg.includes("character varying")) {
+      if (errMsg.includes("address_zipcode")) {
+        return "รหัสไปรษณีย์ต้องมีความยาวไม่เกิน 5 หลัก กรุณาตรวจสอบอีกครั้ง";
+      }
+      if (errMsg.includes("phone") || errMsg.includes("guardian_phone")) {
+        return "เบอร์โทรศัพท์ติดต่อมีความยาวเกินกำหนด (สูงสุด 20 อักขระ) กรุณาตรวจสอบและเว้นช่องว่างหรืออักขระพิเศษออก";
+      }
+      if (errMsg.includes("national_id")) {
+        return "เลขประจำตัวประชาชนต้องมีความยาว 13 หลักพอดี กรุณาตรวจสอบอีกครั้ง";
+      }
+      return "มีข้อมูลบางช่องที่คุณกรอกมีความยาวเกินขอบเขตจำกัดของระบบ กรุณาตรวจสอบความยาวของข้อมูลที่กรอกอีกครั้ง";
+    }
+
+    // 3. Numeric Overflow / Value Out of Range
+    if (errMsg.includes("numeric field overflow") || errMsg.includes("out of range")) {
+      return "ตัวเลขคะแนน เกรดเฉลี่ย หรือหน่วยกิตรายวิชาที่คุณกรอกมีค่าเกินขอบเขตปกติ (เช่น เกรดเฉลี่ยสูงสุดคือ 4.00) กรุณาตรวจสอบอีกครั้ง";
+    }
+
+    // 4. Foreign Key Constraints (References invalid/deleted parent)
+    if (errMsg.includes("violates foreign key constraint")) {
+      return "ระบบตรวจไม่พบข้อมูลอ้างอิงใบสมัครที่ถูกต้องในฐานข้อมูล เซสชันของคุณอาจจะหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง";
+    }
+
+    // 5. Not-Null Constraints (Missing required fields)
+    if (errMsg.includes("violates not-null constraint") || errMsg.includes("null value in column")) {
+      return "กรุณากรอกข้อมูลในทุกช่องที่จำเป็นให้ครบถ้วนก่อนบันทึกข้อมูล";
+    }
+
+    // 6. DB Connection / Timeout Errors
+    if (
+      errMsg.includes("ECONNREFUSED") ||
+      errMsg.includes("connection") ||
+      errMsg.includes("timeout") ||
+      errMsg.includes("deadlock")
+    ) {
+      return "การเชื่อมต่อฐานข้อมูลขัดข้องหรือหมดเวลาชั่วคราว กรุณาเว้นช่วงเวลาสักครู่แล้วลองกดส่งข้อมูลใหม่อีกครั้ง";
+    }
+    
+    return errMsg;
+  }
+  return defaultMessage;
+}
+
 function mapApplicationForClient(app: {
   grades: { credit: string; grade: string; [key: string]: unknown }[];
   gpax: string | null;
@@ -301,7 +357,7 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
 
     return { success: true, savedAt: new Date().toISOString() };
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "บันทึกแบบร่างไม่สำเร็จ";
+    const message = parseDatabaseError(error, "บันทึกแบบร่างไม่สำเร็จ");
     return { success: false, error: message };
   }
 }
@@ -530,10 +586,7 @@ export async function submitOrUpdateApplication(input: unknown) {
       message: "บันทึกและส่งข้อมูลใบสมัครเรียบร้อยแล้ว",
     };
   } catch (error: unknown) {
-    const message =
-      error instanceof Error && error.message
-        ? error.message
-        : "เกิดข้อผิดพลาดในการบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง";
+    const message = parseDatabaseError(error, "เกิดข้อผิดพลาดในการบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง");
     return {
       success: false,
       error: message,

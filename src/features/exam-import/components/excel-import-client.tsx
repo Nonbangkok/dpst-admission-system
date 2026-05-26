@@ -2,6 +2,7 @@
 
 import { useExcelImportController } from "@/features/exam-import/hooks/use-excel-import-controller";
 import { FileSpreadsheet, CheckCircle, AlertCircle } from "lucide-react";
+import DashboardWrapper from "@/app/admin/(dashboard)/dashboard-wrapper";
 import { UploadDropzone } from "./upload-dropzone";
 import { TemplateGuide } from "./template-guide";
 import { PreflightSummary } from "./preflight-summary";
@@ -30,14 +31,11 @@ export default function ExcelImportClient() {
   } = useExcelImportController();
 
   return (
-    <div className="p-6 md:p-10 max-w-7xl mx-auto w-full h-full overflow-y-auto space-y-8 animate-in fade-in slide-in-from-bottom-3 duration-300 font-sans">
-      {/* Header section */}
-      <div>
-        <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
-          นำเข้าคะแนนสอบรอบแรก พสวท.
-          <FileSpreadsheet className="h-7 w-7 text-indigo-500" />
-        </h1>
-      </div>
+    <DashboardWrapper
+      title="นำเข้าคะแนนสอบรอบแรก พสวท."
+      subtitle="อัปโหลดไฟล์สเปรดชีต Excel ผลคะแนนสอบคัดเลือกรอบแรก เพื่อบันทึกเข้าระบบสำหรับนำมาใช้จัดอันดับประมวลผล"
+      icon={FileSpreadsheet}
+    >
 
       {/* Global Toast Banners */}
       {errorMsg && (
@@ -100,6 +98,6 @@ export default function ExcelImportClient() {
           />
         </div>
       )}
-    </div>
+    </DashboardWrapper>
   );
 }

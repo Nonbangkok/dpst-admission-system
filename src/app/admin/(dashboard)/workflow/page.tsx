@@ -1,7 +1,9 @@
 import React from "react";
 import { getSystemSettings } from "@/lib/system-settings";
 import { getRankedApplicantsAction } from "@/features/ranking/actions";
+import { GitBranch } from "lucide-react";
 import WorkflowClient from "./workflow-client";
+import DashboardWrapper from "../dashboard-wrapper";
 
 export const revalidate = 0; // Keep dynamic and fresh
 
@@ -10,14 +12,12 @@ export default async function AdminWorkflowPage() {
   const rankedApplicants = await getRankedApplicantsAction();
 
   return (
-    <div className="p-6 md:p-10 max-w-7xl mx-auto w-full h-full overflow-y-auto space-y-8 animate-in fade-in slide-in-from-bottom-3 duration-300 font-sans">
-      <div>
-        <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">
-          แผงควบคุมสถานะและระบบจัดอันดับคัดเลือก
-        </h1>
-      </div>
-
+    <DashboardWrapper
+      title="แผงควบคุมสถานะและระบบจัดอันดับคัดเลือก"
+      subtitle="จัดการรอบขั้นตอนการรับสมัคร ประมวลผลคะแนนผู้สมัคร และจัดอันดับคัดเลือกผู้ผ่านเข้ารอบสุดท้าย"
+      icon={GitBranch}
+    >
       <WorkflowClient settings={settings} initialRanked={rankedApplicants} />
-    </div>
+    </DashboardWrapper>
   );
 }

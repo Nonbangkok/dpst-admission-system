@@ -1,6 +1,6 @@
 "use client";
 
-import { GraduationCap, Check, LogOut } from "lucide-react";
+import { Check, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { APPLY_STEPS } from "../../constants";
 import { useApplyForm } from "../../apply-form-context";
@@ -22,15 +22,16 @@ export function DesktopSidebar() {
   return (
     <aside className={layoutStyles.sidebar}>
       <div className={layoutStyles.sidebarHeader}>
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-blue-50 dark:bg-indigo-950 text-blue-600 dark:text-indigo-400 rounded-lg shrink-0">
-            <GraduationCap className="h-5 w-5" />
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <img src="/dpste_logo.png" alt="DPSTE Seal" className="h-10 w-auto object-contain shrink-0" />
+            <img src="/dpste.png" alt="DPSTE Logo" className="h-7 w-auto object-contain shrink-0" />
           </div>
           <div className="min-w-0">
-            <h2 className="font-bold text-slate-900 dark:text-white text-sm leading-tight">
-              ระบบรับสมัคร พสวท. (สู่ความเป็นเลิศ)
+            <h2 className="font-extrabold text-slate-900 dark:text-white text-s leading-tight">
+              ระบบรับสมัครโครงการ พสวท.
             </h2>
-            <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono block truncate">
+            <span className="text-[12px] text-slate-500 dark:text-zinc-400 font-mono block truncate mt-1">
               ผู้สมัคร: {nationalIdInput}
             </span>
           </div>

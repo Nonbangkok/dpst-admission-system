@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  GraduationCap,
   Check,
   AlertTriangle,
   ArrowRight,
@@ -35,8 +34,9 @@ export function LoginView() {
         <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full" />
 
         <CardContent className="flex flex-col items-center mb-8 text-center space-y-3 pt-0">
-          <div className="p-4 bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 rounded-2xl ring-4 ring-blue-100/50 dark:ring-blue-950/20">
-            <GraduationCap className="h-8 w-8" />
+          <div className="flex items-center gap-3.5 p-4 bg-slate-50 dark:bg-zinc-800/40 border border-slate-100 dark:border-zinc-800/50 rounded-2xl shadow-sm mb-2 shrink-0">
+            <img src="/dpste_logo.png" alt="DPSTE Seal" className="h-12 w-auto object-contain shrink-0" />
+            <img src="/dpste.png" alt="DPSTE Logo" className="h-8 w-auto object-contain shrink-0" />
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white">
             สมัครออนไลน์โครงการ พสวท.

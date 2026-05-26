@@ -7,6 +7,7 @@ import { StatsCards } from "@/features/admin-dashboard/components/stats-cards";
 import { GradeAnalytics } from "@/features/admin-dashboard/components/grade-analytics";
 import { WorkflowGuide } from "@/features/admin-dashboard/components/workflow-guide";
 import { RecentSubmissionsTable } from "@/features/admin-dashboard/components/recent-submissions-table";
+import DashboardWrapper from "./dashboard-wrapper";
 
 export const revalidate = 0; // Disable static cache to keep stats completely real-time
 
@@ -53,17 +54,11 @@ export default async function AdminDashboardPage() {
     .limit(5);
 
   return (
-    <div className="p-6 md:p-10 max-w-7xl mx-auto w-full h-full overflow-y-auto space-y-8 animate-in fade-in slide-in-from-bottom-3 duration-300 font-sans">
-      {/* Upper header section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-            แดชบอร์ดภาพรวมระบบ
-            <TrendingUp className="h-6 w-6 text-indigo-500" />
-          </h1>
-        </div>
-      </div>
-
+    <DashboardWrapper
+      title="แดชบอร์ดภาพรวมระบบ"
+      subtitle="สถิติ วิเคราะห์เกรดเฉลี่ย และรายการยื่นคำขอสมัครเรียนล่าสุดของโครงการ"
+      icon={TrendingUp}
+    >
       {/* Main Stats Counters Grid */}
       <StatsCards stats={stats} />
 
@@ -77,6 +72,6 @@ export default async function AdminDashboardPage() {
 
       {/* Recent Submissions Queue */}
       <RecentSubmissionsTable latestSubmissions={latestSubmissions} />
-    </div>
+    </DashboardWrapper>
   );
 }

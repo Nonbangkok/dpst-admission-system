@@ -1,6 +1,6 @@
 export const ATTACHMENT_LABELS: Record<string, string> = {
-  photo: "รูปถ่ายนักเรียน (ชุดนักเรียน)",
-  transcript: "ใบระเบียนการศึกษา (ปพ.1)",
+  photo: "รูปถ่ายนักเรียน",
+  transcript: "สำเนาใบระเบียนการศึกษา (ปพ.1)",
   id_card: "สำเนาบัตรประชาชน",
 };
 

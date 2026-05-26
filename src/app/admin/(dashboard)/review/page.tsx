@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { applications } from "@/db/schema";
 import { like, or, eq, and, desc } from "drizzle-orm";
 import { Search, Filter, RefreshCw, FileSearch } from "lucide-react";
+import DashboardWrapper from "../dashboard-wrapper";
 
 export const revalidate = 0; // Ensure lists are always up-to-date
 
@@ -100,23 +101,20 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
   };
 
   return (
-    <div className="p-6 md:p-10 max-w-7xl mx-auto w-full h-full overflow-y-auto space-y-8 animate-in fade-in slide-in-from-bottom-3 duration-300 font-sans">
-      {/* Header section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
-            ตรวจสอบข้อมูลและเอกสารใบสมัคร
-            <FileSearch className="h-6.5 w-6.5 text-indigo-500" />
-          </h1>
-        </div>
+    <DashboardWrapper
+      title="ตรวจสอบข้อมูลและเอกสารใบสมัคร"
+      subtitle="ระบบตรวจสอบข้อมูลส่วนบุคคล เกรดเฉลี่ยรายวิชา และไฟล์เอกสารหลักฐานประกอบการสมัครของผู้สมัครสอบ"
+      icon={FileSearch}
+      actions={
         <Link
           href="/admin/review"
-          className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold transition-all shrink-0"
+          className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           <span>รีเฟรชหน้าจอ</span>
         </Link>
-      </div>
+      }
+    >
 
       {/* Filter and Search Bar Card */}
       <div className="bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800 rounded-3xl p-5 md:p-6 shadow-sm">
@@ -232,6 +230,6 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
           )}
         </div>
       </div>
-    </div>
+    </DashboardWrapper>
   );
 }

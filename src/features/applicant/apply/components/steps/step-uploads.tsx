@@ -30,6 +30,16 @@ export function StepUploads() {
 
           return (
             <div key={slot.key} className={formStyles.uploadSlot}>
+              {/* Header Title - Always visible at the top */}
+              <div className="text-sm font-bold text-slate-855 dark:text-zinc-150 border-b border-slate-100 dark:border-zinc-800/80 pb-2.5 mb-4 flex items-center justify-between">
+                <span>{slot.label}</span>
+                {existing && (
+                  <span className="text-[10px] text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-2 py-0.5 rounded-full font-bold">
+                    อัปโหลดแล้ว
+                  </span>
+                )}
+              </div>
+
               {existing && previewUrls[slot.key] ? (
                 <button
                   type="button"
@@ -60,9 +70,9 @@ export function StepUploads() {
                   </div>
                 </button>
               ) : (
-                <div className="flex flex-col items-center space-y-2">
+                <div className="flex flex-col items-center justify-center space-y-2 py-8 bg-slate-50/50 dark:bg-zinc-950/20 border border-dashed border-slate-200 dark:border-zinc-800 rounded-2xl aspect-[4/3] w-full">
                   <UploadCloud className="h-10 w-10 text-slate-400" />
-                  <span className="text-sm font-bold text-slate-800 dark:text-white">{slot.label}</span>
+                  <span className="text-xs font-semibold text-slate-400 dark:text-zinc-500">ยังไม่ได้เลือกไฟล์</span>
                 </div>
               )}
 
@@ -73,7 +83,7 @@ export function StepUploads() {
                       <span className="p-1.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-600 rounded-lg shrink-0">
                         <Check className="h-3.5 w-3.5" />
                       </span>
-                      <span className="text-[10px] font-bold text-slate-700 dark:text-zinc-300 truncate text-left">
+                      <span className="text-[10px] font-bold text-slate-700 dark:text-zinc-300 truncate text-left font-mono">
                         {existing.originalName}
                       </span>
                     </div>
@@ -100,10 +110,7 @@ export function StepUploads() {
                   </div>
                 </div>
               ) : (
-                <div className="mt-4">
-                  <span className="text-sm font-bold text-slate-800 dark:text-white block mb-2">
-                    {slot.label}
-                  </span>
+                <div className="mt-4 text-center">
                   <label className="py-2 px-5 bg-blue-600 hover:bg-blue-700 hover:shadow-xs text-white text-xs font-bold rounded-xl transition-all cursor-pointer inline-block">
                     เลือกไฟล์รูป/PDF
                     <input

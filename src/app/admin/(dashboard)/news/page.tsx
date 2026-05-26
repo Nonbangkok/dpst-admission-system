@@ -23,6 +23,7 @@ import {
   AlertCircle,
   CheckCircle,
 } from "lucide-react";
+import DashboardWrapper from "../dashboard-wrapper";
 
 interface UploadingFile {
   id: string;
@@ -279,28 +280,17 @@ export default function AdminNewsPage() {
   };
 
   return (
-    <main className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-8 animate-in fade-in duration-300">
-      {/* Title Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-zinc-800 pb-5">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-indigo-600 rounded-2xl text-white shadow-md shadow-indigo-600/18">
-            <Newspaper className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              จัดการข่าวสารประชาสัมพันธ์
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-              สร้างข่าว โพสต์ประกาศ และจัดการข่าวสารพร้อมรูปภาพหน้าแรกของเว็บไซต์
-            </p>
-          </div>
-        </div>
+    <DashboardWrapper
+      title="จัดการข่าวสารประชาสัมพันธ์"
+      subtitle="สร้างข่าว โพสต์ประกาศ และจัดการข่าวสารพร้อมรูปภาพหน้าแรกของเว็บไซต์"
+      icon={Newspaper}
+      actions={
         <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 dark:border-indigo-950 dark:bg-indigo-950/20 px-3.5 py-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
           <Globe className="h-3 w-3" />
           อัปเดตหน้าหลักทันที
         </div>
-      </div>
-
+      }
+    >
       {/* Notifications banner */}
       {successMsg && (
         <div className="flex items-center gap-2.5 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 shadow-sm animate-in slide-in-from-top-2 duration-300">
@@ -588,6 +578,6 @@ export default function AdminNewsPage() {
           </div>
         )}
       </section>
-    </main>
+    </DashboardWrapper>
   );
 }

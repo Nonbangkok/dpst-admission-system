@@ -44,9 +44,6 @@ export function StepPersonal() {
             className={cn(formStyles.fieldInput, "h-auto py-3", fieldBorder("announcementOrder"))}
           />
           <FieldError name="announcementOrder" />
-          <span className={formStyles.fieldHint}>
-            * สำคัญมาก: ใช้สำหรับเทียบเคียงตรวจสอบสิทธิ์การจับคู่กับคะแนนสอบรอบแรก
-          </span>
         </div>
 
         <div>

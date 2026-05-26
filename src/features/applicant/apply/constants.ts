@@ -55,8 +55,8 @@ export const UPLOAD_SLOTS: {
   label: string;
   type: UploadSlotKey;
 }[] = [
-  { key: "photo", label: "รูปถ่ายนักเรียน (ชุดนักเรียน)", type: "photo" },
-  { key: "transcriptFront", label: "ปพ.1 ด้านหน้า (เกรดรายเทอม)", type: "transcriptFront" },
-  { key: "transcriptBack", label: "ปพ.1 ด้านหลัง (GPAX)", type: "transcriptBack" },
+  { key: "photo", label: "รูปถ่ายนักเรียน", type: "photo" },
+  { key: "transcriptFront", label: "สำเนาปพ.1 ด้านหน้า", type: "transcriptFront" },
+  { key: "transcriptBack", label: "สำเนาปพ.1 ด้านหลัง", type: "transcriptBack" },
   { key: "idCard", label: "สำเนาบัตรประจำตัวประชาชน", type: "idCard" },
 ];
