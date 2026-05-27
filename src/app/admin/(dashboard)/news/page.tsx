@@ -15,8 +15,7 @@ import {
   Edit2,
   Plus,
   Loader2,
-  ArrowUp,
-  ArrowDown,
+  GripVertical,
   X,
   Globe,
   Calendar,
@@ -41,6 +40,9 @@ export default function AdminNewsPage() {
   const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editPostId, setEditPostId] = useState<number | null>(null);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [dragOverSide, setDragOverSide] = useState<"left" | "right" | null>(null);
 
   // Notifications
   const [successMsg, setSuccessMsg] = useState("");
@@ -85,7 +87,10 @@ export default function AdminNewsPage() {
   };
 
   const uploadFileList = async (fileList: File[]) => {
-    for (const file of fileList) {
+    // เรียงลำดับไฟล์ตามเวลาที่แก้ไขล่าสุดจากเก่าไปใหม่ (Chronological Order)
+    const sortedFiles = [...fileList].sort((a, b) => a.lastModified - b.lastModified);
+
+    for (const file of sortedFiles) {
       // Create temporary item for progress tracking
       const tempId = Math.random().toString(36).substring(7);
       const newUpload: UploadingFile = { id: tempId, name: file.name, progress: 10 };
@@ -170,17 +175,80 @@ export default function AdminNewsPage() {
     setImages((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  // Reorder images
-  const moveImage = (index: number, direction: "up" | "down") => {
-    if (direction === "up" && index === 0) return;
-    if (direction === "down" && index === images.length - 1) return;
+  // Drag and Drop sorting handlers
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", index.toString());
 
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-    const reordered = [...images];
-    const temp = reordered[index];
-    reordered[index] = reordered[targetIndex];
-    reordered[targetIndex] = temp;
-    setImages(reordered);
+    // เจาะจงให้ใช้ element ปัจจุบันเป็นภาพตอนลาก (Drag Image) ติดไปกับ cursor
+    const target = e.currentTarget as HTMLElement;
+    if (target) {
+      e.dataTransfer.setDragImage(target, target.clientWidth / 2, target.clientHeight / 2);
+    }
+
+    // ดีเลย์การเปลี่ยน State เล็กน้อย เพื่อให้เบราว์เซอร์จับภาพ drag image ที่สมบูรณ์
+    // ก่อนที่การ์ดต้นทางจะเปลี่ยนสไตล์เป็นโปร่งแสง (opacity-30)
+    setTimeout(() => {
+      setDraggedIndex(index);
+    }, 0);
+  };
+
+  const handleDragOverItem = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === index) return;
+
+    // คำนวณตำแหน่งเมาส์เพื่อระบุฝั่งซ้าย-ขวาสำหรับ Canva-style insertion line
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const width = rect.width;
+    const side = mouseX < width / 2 ? "left" : "right";
+
+    if (dragOverIndex !== index || dragOverSide !== side) {
+      setDragOverIndex(index);
+      setDragOverSide(side);
+    }
+  };
+
+  const handleDragLeaveItem = () => {
+    setDragOverIndex(null);
+    setDragOverSide(null);
+  };
+
+  const handleDropItem = (e: React.DragEvent, targetIndex: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === targetIndex) {
+      setDraggedIndex(null);
+      setDragOverIndex(null);
+      setDragOverSide(null);
+      return;
+    }
+
+    const newImages = [...images];
+    const draggedItem = newImages[draggedIndex];
+
+    // คำนวณตำแหน่งแทรกตามแบบ Canva
+    let insertIndex = targetIndex;
+    if (dragOverSide === "right") {
+      insertIndex = targetIndex + 1;
+    }
+    if (draggedIndex < insertIndex) {
+      insertIndex -= 1;
+    }
+
+    // เอาของเก่าออก และแทรกเข้าไปตรงตำแหน่งใหม่
+    newImages.splice(draggedIndex, 1);
+    newImages.splice(insertIndex, 0, draggedItem);
+
+    setImages(newImages);
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+    setDragOverSide(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+    setDragOverSide(null);
   };
 
   // Submit news post form
@@ -284,12 +352,6 @@ export default function AdminNewsPage() {
       title="จัดการข่าวสารประชาสัมพันธ์"
       subtitle="สร้างข่าว โพสต์ประกาศ และจัดการข่าวสารพร้อมรูปภาพหน้าแรกของเว็บไซต์"
       icon={Newspaper}
-      actions={
-        <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 dark:border-indigo-950 dark:bg-indigo-950/20 px-3.5 py-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
-          <Globe className="h-3 w-3" />
-          อัปเดตหน้าหลักทันที
-        </div>
-      }
     >
       {/* Notifications banner */}
       {successMsg && (
@@ -404,53 +466,66 @@ export default function AdminNewsPage() {
                 {images.map((img, idx) => (
                   <div
                     key={img.storedName}
-                    className="group relative border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden bg-slate-50 dark:bg-zinc-950 shadow-sm aspect-square flex flex-col justify-between"
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, idx)}
+                    onDragOver={(e) => handleDragOverItem(e, idx)}
+                    onDragLeave={handleDragLeaveItem}
+                    onDrop={(e) => handleDropItem(e, idx)}
+                    onDragEnd={handleDragEnd}
+                    className={`group relative aspect-square rounded-2xl transition-all duration-200 cursor-grab active:cursor-grabbing ${
+                      draggedIndex === idx
+                        ? "opacity-30 scale-95"
+                        : "hover:scale-[1.01]"
+                    }`}
                   >
-                    {/* Render Image */}
-                    <div className="relative flex-1 bg-slate-900 flex items-center justify-center overflow-hidden">
-                      <img
-                        src={`/api/news-images/${img.storedName}`}
-                        alt={img.originalName}
-                        className="object-cover w-full h-full group-hover:scale-[1.03] transition-transform duration-300"
+                    {/* Inner rounded content */}
+                    <div className={`w-full h-full border rounded-2xl overflow-hidden bg-slate-50 dark:bg-zinc-950 shadow-sm flex flex-col justify-between transition-all duration-200 ${
+                      dragOverIndex === idx
+                        ? "border-indigo-400 dark:border-indigo-600 bg-indigo-50/5"
+                        : "border-slate-200 dark:border-zinc-800 hover:shadow-md"
+                    }`}>
+                      {/* Render Image */}
+                      <div className="relative flex-1 bg-slate-900 flex items-center justify-center overflow-hidden">
+                        <img
+                          src={`/api/news-images/${img.storedName}`}
+                          alt={img.originalName}
+                          className="object-cover w-full h-full group-hover:scale-[1.03] transition-transform duration-300"
+                        />
+                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[9px] font-bold text-white tracking-wider">
+                          อันดับ {idx + 1}
+                        </div>
+
+                        {/* Remove Button */}
+                        <button
+                          type="button"
+                          onClick={() => removeImage(idx)}
+                          draggable={false}
+                          onDragStart={(e) => e.stopPropagation()}
+                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-rose-600 text-white shadow-sm opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-700 cursor-pointer z-10"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      {/* Ordering drag handle */}
+                      <div className="p-2 border-t border-slate-100 dark:border-zinc-800 flex justify-between items-center bg-white dark:bg-zinc-900 gap-1.5 shrink-0 select-none">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                          <GripVertical className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-600 shrink-0" />
+                          <span className="text-[9px] text-slate-400 dark:text-zinc-500 font-bold truncate">
+                            {img.originalName}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Canva-style Vertical Blue Indicator Line */}
+                    {dragOverIndex === idx && dragOverSide && (
+                      <div
+                        className={`absolute top-1 bottom-1 w-[4px] bg-blue-500 dark:bg-blue-400 rounded-full z-30 shadow-[0_0_10px_rgba(59,130,246,0.8)] animate-pulse ${
+                          dragOverSide === "left" ? "left-[-10px]" : "right-[-10px]"
+                        }`}
                       />
-                      <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[9px] font-bold text-white tracking-wider">
-                        อันดับ {idx + 1}
-                      </div>
-
-                      {/* Remove Button */}
-                      <button
-                        type="button"
-                        onClick={() => removeImage(idx)}
-                        className="absolute top-2 right-2 p-1.5 rounded-lg bg-rose-600 text-white shadow-sm opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-700 cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    {/* Ordering buttons */}
-                    <div className="p-2 border-t border-slate-100 dark:border-zinc-800 flex justify-between items-center bg-white dark:bg-zinc-900 gap-1.5 shrink-0">
-                      <span className="text-[9px] text-slate-400 dark:text-zinc-500 font-bold truncate max-w-[80px]">
-                        {img.originalName}
-                      </span>
-                      <div className="flex gap-1">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => moveImage(idx, "up")}
-                          className="p-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-                        >
-                          <ArrowUp className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === images.length - 1}
-                          onClick={() => moveImage(idx, "down")}
-                          className="p-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-                        >
-                          <ArrowDown className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
+                    )}
                   </div>
                 ))}
               </div>

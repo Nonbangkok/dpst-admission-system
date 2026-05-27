@@ -40,11 +40,11 @@ export default function ContactPage() {
         </div>
 
         {/* Contact info grid layout */}
-        <div className="grid md:grid-cols-12 gap-8 items-stretch pt-4">
-          
+        <div className="grid md:grid-cols-12 gap-8 items-stretch">
+
           {/* Left Side: Detail Cards */}
           <div className="md:col-span-7 space-y-6">
-            
+
             {/* Map Address Card */}
             <div className="bg-white dark:bg-zinc-900/50 border border-slate-200/60 dark:border-zinc-850 rounded-3xl p-6 sm:p-8 shadow-md hover:shadow-lg transition-all duration-300 flex flex-col gap-4">
               <div className="flex gap-4 sm:gap-6">
@@ -59,7 +59,7 @@ export default function ContactPage() {
                   </p>
                 </div>
               </div>
-              
+
               {/* Google Map Embed */}
               <div className="w-full mt-2 overflow-hidden rounded-2xl border border-slate-100 dark:border-zinc-800/80 shadow-inner h-60 relative group">
                 <iframe
@@ -72,7 +72,7 @@ export default function ContactPage() {
                   referrerPolicy="no-referrer-when-downgrade"
                   className="rounded-2xl transition-transform duration-500 group-hover:scale-[1.01]"
                 ></iframe>
-                <a 
+                <a
                   href="https://www.google.com/maps/place/Benjamarachutit+Nakhon+Sri+Thammarat+School/@8.4381745,99.9207439,17z/data=!3m1!4b1!4m6!3m5!1s0x305300b64389fb45:0x167feecface97cdc!8m2!3d8.4381745!4d99.9233242!16s%2Fg%2F121kkcrt?hl=en-US&entry=ttu&g_ep=EgoyMDI2MDUyMC4wIKXMDSoASAFQAw%3D%3D"
                   target="_blank"
                   rel="noreferrer"
@@ -125,8 +125,8 @@ export default function ContactPage() {
                   <span className="text-xs font-black uppercase tracking-wider">วันและเวลาราชการ</span>
                 </div>
                 <div className="space-y-2">
-                  <div className="flex justify-between items-center text-sm border-b border-slate-100 dark:border-zinc-800/80 pb-2">
-                    <span className="text-slate-500 dark:text-zinc-400 font-semibold">วันจันทร์ - วันศุกร์</span>
+                  <div className="flex justify-between items-center text-sm">
+                    <span className="text-slate-500 dark:text-zinc-400">วันจันทร์ - วันศุกร์</span>
                     <span className="font-bold">08:30 น. - 16:30 น.</span>
                   </div>
                   <div className="flex justify-between items-center text-sm text-slate-500 dark:text-zinc-400 pt-1">
@@ -165,7 +165,7 @@ export default function ContactPage() {
                 <ExternalLink className="h-3.5 w-3.5 text-slate-450 group-hover:text-indigo-650 dark:group-hover:text-indigo-400 transition-colors" />
               </a>
               <a
-                href="https://facebook.com"
+                href="https://www.facebook.com/profile.php?id=61570098151261"
                 target="_blank"
                 rel="noreferrer"
                 className="w-full flex items-center justify-between p-3 bg-slate-50 dark:bg-zinc-950/40 hover:bg-slate-100/80 dark:hover:bg-zinc-900/60 border border-slate-100 dark:border-zinc-800/40 rounded-xl transition-all text-xs font-bold group"

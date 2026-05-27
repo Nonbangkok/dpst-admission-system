@@ -64,9 +64,7 @@ export default function NewsFeedPage() {
       day: "2-digit",
       month: "short",
       year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }) + " น.";
+    });
   };
 
   return (
@@ -83,8 +81,6 @@ export default function NewsFeedPage() {
       <main className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-24 space-y-4">
         {/* Header Breadcrumbs & Title */}
         <div className="space-y-4">
-
-
           <div className="flex pb-6 justify-center">
             <h1 className="inline-flex items-center justify-center px-5 py-1 bg-[#0b52a7] dark:bg-[#0c5dc0] text-white text-xl sm:text-1xl font-bold rounded-full tracking-wide shadow-sm select-none font-prompt">
               ข่าวสารประชาสัมพันธ์
