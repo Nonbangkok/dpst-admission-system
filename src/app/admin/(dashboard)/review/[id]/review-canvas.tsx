@@ -20,7 +20,6 @@ import {
   FileText,
   BadgeAlert,
   Loader2,
-  Trash2,
   Check,
   X
 } from "lucide-react";
@@ -592,7 +591,7 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
                 แผงควบคุมสถานะและส่งข้อมูล (Verification Actions)
               </h3>
               <p className="text-xs text-slate-500">
-                กรุณากด "บันทึกคะแนนเกรด" หากมีการแก้ไขข้อมูล ก่อนอนุมัติใบสมัครเข้าสู่ระบบคัดเลือก
+                กรุณากด &quot;บันทึกคะแนนเกรด&quot; หากมีการแก้ไขข้อมูล ก่อนอนุมัติใบสมัครเข้าสู่ระบบคัดเลือก
               </p>
 
               <div className="flex flex-col sm:flex-row gap-3">

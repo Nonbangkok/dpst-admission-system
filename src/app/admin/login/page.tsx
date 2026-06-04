@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { adminLoginAction } from "@/features/admin-review/actions";
-import { ShieldAlert, Eye, EyeOff, Lock, User, Loader2, GraduationCap } from "lucide-react";
+import { ShieldAlert, Eye, EyeOff, Lock, User, Loader2 } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();

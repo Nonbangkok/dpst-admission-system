@@ -1,25 +1,20 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
 import {
-  Sparkles,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   X,
   Newspaper,
   Loader2,
-  ArrowLeft,
-  Globe,
 } from "lucide-react";
 import { Navbar } from "@/components/shared/navbar";
 import { ContactFab } from "@/components/shared/contact-fab";
 import { Footer } from "@/components/shared/footer";
-import { getNewsPosts } from "@/features/news/actions";
+import { getNewsPosts, type NewsPost, type NewsImage } from "@/features/news/actions";
 
 export default function NewsFeedPage() {
-  const [dbPosts, setDbPosts] = useState<any[]>([]);
+  const [dbPosts, setDbPosts] = useState<NewsPost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
 
   // Lightbox state
@@ -43,7 +38,7 @@ export default function NewsFeedPage() {
     loadNews();
   }, []);
 
-  const openLightbox = (postImages: any[], initialIndex: number) => {
+  const openLightbox = (postImages: NewsImage[], initialIndex: number) => {
     const urls = postImages.map((img) => `/api/news-images/${img.storedName}`);
     setLightboxImages(urls);
     setLightboxIndex(initialIndex);
@@ -198,7 +193,7 @@ function PostImagesCollage({
   images,
   onImageClick,
 }: {
-  images: any[];
+  images: NewsImage[];
   onImageClick: (idx: number) => void;
 }) {
   const count = images.length;

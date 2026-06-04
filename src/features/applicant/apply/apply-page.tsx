@@ -4,7 +4,6 @@ import { ApplyFormProvider, useApplyForm } from "./apply-form-context";
 import { LoginView } from "./components/login-view";
 import { ApplyWizard } from "./components/apply-wizard";
 import { LoadingScreen } from "@/components/shared/loading-screen";
-import layoutStyles from "@/styles/apply-layout.module.css";
 
 function ApplyPageContent() {
   const { step, sessionRestoring } = useApplyForm();

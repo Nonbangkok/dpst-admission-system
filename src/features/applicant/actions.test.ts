@@ -130,7 +130,7 @@ describe("Applicant Actions", () => {
       expect(res.success).toBe(true);
       expect(res.isNew).toBe(true);
       expect(res.application).toBeDefined();
-      expect((res.application as any)?.nationalId).toBe("1200100412340");
+      expect((res as { application?: { nationalId: string } }).application?.nationalId).toBe("1200100412340");
     });
 
     it("loads candidate data and checks locking if application already exists", async () => {

@@ -85,7 +85,7 @@ import {
 } from "./actions";
 import { escapeExcelFormula } from "./utils";
 import * as dbModule from "@/db";
-const queryResult = (dbModule as any).queryResult;
+const queryResult = (dbModule as unknown as { queryResult: { data: QueryRow[] } }).queryResult;
 import type { RankedApplicantRecord } from "./types";
 
 describe("Ranking Administrative Actions", () => {

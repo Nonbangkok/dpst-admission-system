@@ -1,12 +1,10 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import {
   MapPin,
   Phone,
   Mail,
-  ArrowLeft,
   Clock,
   ExternalLink,
   GraduationCap,

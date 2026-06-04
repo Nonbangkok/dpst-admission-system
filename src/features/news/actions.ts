@@ -17,6 +17,25 @@ export interface NewsPostImageInput {
   fileSize: number;
 }
 
+export interface NewsImage {
+  id: number;
+  postId: number;
+  originalName: string;
+  storedName: string;
+  mimeType: string;
+  fileSize: number;
+  orderIndex: number;
+  createdAt: Date;
+}
+
+export interface NewsPost {
+  id: number;
+  content: string;
+  createdAt: Date;
+  updatedAt: Date;
+  images: NewsImage[];
+}
+
 /**
  * Fetches all news posts ordered by creation date descending,
  * with their associated images sorted by orderIndex.

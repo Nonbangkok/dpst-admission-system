@@ -7,6 +7,8 @@ import {
   updateNewsPost,
   deleteNewsPost,
   NewsPostImageInput,
+  type NewsPost,
+  type NewsImage,
 } from "@/features/news/actions";
 import {
   Newspaper,
@@ -17,7 +19,6 @@ import {
   Loader2,
   GripVertical,
   X,
-  Globe,
   Calendar,
   AlertCircle,
   CheckCircle,
@@ -33,7 +34,7 @@ interface UploadingFile {
 
 export default function AdminNewsPage() {
   // State
-  const [posts, setPosts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<NewsPost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [content, setContent] = useState("");
   const [images, setImages] = useState<NewsPostImageInput[]>([]);
@@ -50,6 +51,19 @@ export default function AdminNewsPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Show status banners helper
+  const showSuccess = (msg: string) => {
+    setSuccessMsg(msg);
+    setErrorMsg("");
+    setTimeout(() => setSuccessMsg(""), 5000);
+  };
+
+  const showError = (msg: string) => {
+    setErrorMsg(msg);
+    setSuccessMsg("");
+    setTimeout(() => setErrorMsg(""), 5000);
+  };
+
   // Fetch all posts on load
   const loadPosts = async () => {
     setLoadingPosts(true);
@@ -63,21 +77,22 @@ export default function AdminNewsPage() {
   };
 
   useEffect(() => {
-    loadPosts();
+    let active = true;
+    const fetchOnMount = async () => {
+      const res = await getNewsPosts();
+      if (!active) return;
+      if (res.success) {
+        setPosts(res.posts || []);
+      } else {
+        showError(res.error || "เกิดข้อผิดพลาดในการโหลดข่าวสาร");
+      }
+      setLoadingPosts(false);
+    };
+    void fetchOnMount();
+    return () => {
+      active = false;
+    };
   }, []);
-
-  // Show status banners helper
-  const showSuccess = (msg: string) => {
-    setSuccessMsg(msg);
-    setErrorMsg("");
-    setTimeout(() => setSuccessMsg(""), 5000);
-  };
-
-  const showError = (msg: string) => {
-    setErrorMsg(msg);
-    setSuccessMsg("");
-    setTimeout(() => setErrorMsg(""), 5000);
-  };
 
   // Image Upload handler
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -139,10 +154,11 @@ export default function AdminNewsPage() {
 
         // Remove from uploading files state
         setUploadingFiles((prev) => prev.filter((item) => item.id !== tempId));
-      } catch (err: any) {
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : "อัปโหลดไฟล์ล้มเหลว";
         setUploadingFiles((prev) =>
           prev.map((item) =>
-            item.id === tempId ? { ...item, progress: 100, error: err.message } : item
+            item.id === tempId ? { ...item, progress: 100, error: errMsg } : item
           )
         );
         // Clean error display after a few seconds
@@ -283,8 +299,9 @@ export default function AdminNewsPage() {
           showError(res.error || "เกิดข้อผิดพลาดในการเผยแพร่ข่าวสาร");
         }
       }
-    } catch (err: any) {
-      showError("ไม่สามารถดำเนินการได้: " + err.message);
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      showError("ไม่สามารถดำเนินการได้: " + errMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -307,17 +324,18 @@ export default function AdminNewsPage() {
       } else {
         showError(res.error || "เกิดข้อผิดพลาดในการลบข่าวสาร");
       }
-    } catch (err: any) {
-      showError("ไม่สามารถลบข่าวสารได้: " + err.message);
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      showError("ไม่สามารถลบข่าวสารได้: " + errMsg);
     }
   };
 
   // Enter Edit mode
-  const handleEditClick = (post: any) => {
+  const handleEditClick = (post: NewsPost) => {
     setEditPostId(post.id);
     setContent(post.content);
     // map DB images
-    const mappedImages = post.images.map((img: any) => ({
+    const mappedImages = post.images.map((img: NewsImage) => ({
       originalName: img.originalName,
       storedName: img.storedName,
       mimeType: img.mimeType,
@@ -615,7 +633,7 @@ export default function AdminNewsPage() {
                   {/* Images preview collage */}
                   {post.images && post.images.length > 0 && (
                     <div className="flex flex-wrap gap-2.5 pt-2">
-                      {post.images.map((img: any) => (
+                      {post.images.map((img: NewsImage) => (
                         <div
                           key={img.storedName}
                           className="h-16 w-16 rounded-xl overflow-hidden border border-slate-100 dark:border-zinc-800 bg-slate-900 shrink-0"

@@ -8,27 +8,20 @@ import {
   Users,
   Award,
   Calendar,
-  Phone,
-  Mail,
-  MapPin,
   ArrowRight,
   GraduationCap,
   ChevronRight,
-  FileSpreadsheet,
   ChevronLeft,
   X,
-  Newspaper,
   Loader2,
 } from "lucide-react";
 import { Navbar } from "@/components/shared/navbar";
 import { ContactFab } from "@/components/shared/contact-fab";
 import { Footer } from "@/components/shared/footer";
-import { SectionHeading } from "@/components/common/section-heading";
-import formStyles from "@/styles/form.module.css";
-import { getNewsPosts } from "@/features/news/actions";
+import { getNewsPosts, type NewsPost, type NewsImage } from "@/features/news/actions";
 
 export default function WebsiteHomePage() {
-  const [dbPosts, setDbPosts] = useState<any[]>([]);
+  const [dbPosts, setDbPosts] = useState<NewsPost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
 
   // Lightbox state
@@ -52,7 +45,7 @@ export default function WebsiteHomePage() {
     loadNews();
   }, []);
 
-  const openLightbox = (postImages: any[], initialIndex: number) => {
+  const openLightbox = (postImages: NewsImage[], initialIndex: number) => {
     const urls = postImages.map((img) => `/api/news-images/${img.storedName}`);
     setLightboxImages(urls);
     setLightboxIndex(initialIndex);
@@ -406,7 +399,7 @@ function PostImagesCollage({
   images,
   onImageClick,
 }: {
-  images: any[];
+  images: NewsImage[];
   onImageClick: (idx: number) => void;
 }) {
   const count = images.length;
