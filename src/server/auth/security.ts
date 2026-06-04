@@ -3,6 +3,7 @@ import { auditLogs, loginAttempts } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getAdminSession } from "./admin-session";
+import { pbkdf2Sync, randomBytes } from "crypto";
 
 /**
  * Gets the client IP address from the request headers.
@@ -126,4 +127,35 @@ export async function resetFailedAttempts(ipAddress: string): Promise<void> {
       lastAttemptAt: new Date(),
     })
     .where(eq(loginAttempts.ipAddress, ipAddress));
+}
+
+/**
+ * Hashes a password using PBKDF2 with a random salt.
+ */
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const hash = pbkdf2Sync(password, salt, 10000, 64, "sha512").toString("hex");
+  return `${salt}:${hash}`;
+}
+
+/**
+ * Verifies a password against a stored PBKDF2 hash.
+ */
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(":");
+  const salt = parts[0];
+  const hash = parts[1];
+  if (!salt || !hash) return false;
+  
+  const verifyHash = pbkdf2Sync(password, salt, 10000, 64, "sha512").toString("hex");
+  return hash === verifyHash;
+}
+
+/**
+ * Generates a cryptographically secure 6-digit numeric PIN.
+ */
+export function generateNumericPin(): string {
+  const val = randomBytes(4).readUInt32BE(0);
+  const pin = (val % 900000) + 100000;
+  return pin.toString();
 }

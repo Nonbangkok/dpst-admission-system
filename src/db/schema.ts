@@ -44,6 +44,9 @@ export const applications = pgTable(
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull(),
     announcementOrder: integer("announcement_order"), // ลำดับประกาศผลสอบรอบแรก
+    passwordHash: text("password_hash"),
+    resetPin: varchar("reset_pin", { length: 6 }),
+    resetPinExpiresAt: timestamp("reset_pin_expires_at", { withTimezone: true }),
     
     // ข้อมูลติดต่อ
     email: text("email"),

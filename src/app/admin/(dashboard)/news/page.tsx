@@ -354,8 +354,8 @@ export default function AdminNewsPage() {
   };
 
   // Format date for Thai layout
-  const formatThaiDate = (dateStr: string) => {
-    const d = new Date(dateStr);
+  const formatThaiDate = (dateStrOrDate: string | Date) => {
+    const d = new Date(dateStrOrDate);
     return d.toLocaleDateString("th-TH", {
       day: "2-digit",
       month: "short",

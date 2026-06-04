@@ -8,7 +8,11 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import {
-  loginOrCreateApplication,
+  loginApplicant,
+  registerApplicant,
+  claimLegacyAccount,
+  requestPasswordResetPin,
+  resetPasswordWithPin,
   restoreApplicantSession,
   saveApplicationDraft,
   submitOrUpdateApplication,
@@ -71,7 +75,17 @@ export function useApplyFormController() {
   const [loading, setLoading] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [applicationStatus, setApplicationStatus] = useState<string | null>(null);
+
+  // New authentication form states
+  const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "verify_pin" | "legacy">("login");
+  const [passwordInput, setPasswordInput] = useState<string>("");
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState<string>("");
+  const [emailInput, setEmailInput] = useState<string>("");
+  const [firstNameInput, setFirstNameInput] = useState<string>("");
+  const [lastNameInput, setLastNameInput] = useState<string>("");
+  const [pinInput, setPinInput] = useState<string>("");
 
   const isSubmitted = useMemo(() => {
     return !!(applicationStatus && applicationStatus !== "draft");
@@ -235,7 +249,7 @@ export function useApplyFormController() {
 
         applyHydratedState(
           res.nationalId,
-          (res.application as ApplicationPayload | null) ?? null
+          (res.application as unknown as ApplicationPayload | null) ?? null
         );
       } catch {
         if (!cancelled) setErrorMsg("ไม่สามารถกู้คืนเซสชันได้ กรุณาเข้าสู่ระบบใหม่");
@@ -396,9 +410,15 @@ export function useApplyFormController() {
     setErrorMsg(null);
 
     try {
-      const res = await loginOrCreateApplication(nationalIdInput);
+      const res = await loginApplicant(nationalIdInput, passwordInput);
       if (!res.success) {
-        setErrorMsg(res.error || "เกิดข้อผิดพลาดในการตรวจสอบสิทธิ์");
+        setErrorMsg(res.error || "เกิดข้อผิดพลาดในการเข้าสู่ระบบ");
+        setLoading(false);
+        return;
+      }
+
+      if (res.isLegacy) {
+        setAuthMode("legacy");
         setLoading(false);
         return;
       }
@@ -410,11 +430,139 @@ export function useApplyFormController() {
 
       applyHydratedState(
         nationalIdInput,
-        (res.application as ApplicationPayload | null) ?? null,
+        (res.application as unknown as ApplicationPayload | null) ?? null,
         { step: 1, consentChecked: false }
       );
     } catch {
       setErrorMsg("ไม่สามารถเชื่อมต่อฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isValidNationalId) return;
+    if (passwordInput !== confirmPasswordInput) {
+      setErrorMsg("รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน");
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await registerApplicant({
+        nationalId: nationalIdInput,
+        email: emailInput,
+        firstName: firstNameInput,
+        lastName: lastNameInput,
+        password: passwordInput,
+      });
+
+      if (!res.success) {
+        setErrorMsg(res.error || "ลงทะเบียนไม่สำเร็จ");
+        setLoading(false);
+        return;
+      }
+
+      applyHydratedState(
+        nationalIdInput,
+        (res.application as unknown as ApplicationPayload | null) ?? null,
+        { step: 1, consentChecked: false }
+      );
+    } catch {
+      setErrorMsg("เกิดข้อผิดพลาดในการลงทะเบียน กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRequestResetPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isValidNationalId) return;
+
+    setLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      const res = await requestPasswordResetPin(nationalIdInput, emailInput);
+      if (!res.success) {
+        setErrorMsg(res.error || "ส่งคำขอ PIN ไม่สำเร็จ");
+        setLoading(false);
+        return;
+      }
+
+      setSuccessMsg(res.message || "ส่งรหัส PIN ไปยังอีเมลของท่านแล้ว");
+      setAuthMode("verify_pin");
+    } catch {
+      setErrorMsg("เกิดข้อผิดพลาดในการส่งรหัส PIN กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordInput !== confirmPasswordInput) {
+      setErrorMsg("รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน");
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await resetPasswordWithPin({
+        nationalId: nationalIdInput,
+        pin: pinInput,
+        password: passwordInput,
+      });
+
+      if (!res.success) {
+        setErrorMsg(res.error || "เปลี่ยนรหัสผ่านไม่สำเร็จ");
+        setLoading(false);
+        return;
+      }
+
+      setSuccessMsg("เปลี่ยนรหัสผ่านสำเร็จแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่");
+      setPasswordInput("");
+      setConfirmPasswordInput("");
+      setPinInput("");
+      setAuthMode("login");
+    } catch {
+      setErrorMsg("เกิดข้อผิดพลาดในการเปลี่ยนรหัสผ่าน กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClaimLegacy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordInput !== confirmPasswordInput) {
+      setErrorMsg("รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน");
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await claimLegacyAccount(nationalIdInput, passwordInput);
+      if (!res.success) {
+        setErrorMsg(res.error || "ตั้งรหัสผ่านไม่สำเร็จ");
+        setLoading(false);
+        return;
+      }
+
+      applyHydratedState(
+        nationalIdInput,
+        (res.application as unknown as ApplicationPayload | null) ?? null,
+        { step: 1, consentChecked: false }
+      );
+    } catch {
+      setErrorMsg("เกิดข้อผิดพลาดในการตั้งรหัสผ่าน กรุณาลองใหม่อีกครั้ง");
     } finally {
       setLoading(false);
     }
@@ -590,6 +738,14 @@ export function useApplyFormController() {
     setConsentChecked(false);
     setVisitedSteps({ 1: true });
     setTouched({});
+    setAuthMode("login");
+    setPasswordInput("");
+    setConfirmPasswordInput("");
+    setEmailInput("");
+    setFirstNameInput("");
+    setLastNameInput("");
+    setPinInput("");
+    setSuccessMsg(null);
   };
 
   return {
@@ -603,6 +759,8 @@ export function useApplyFormController() {
     submitting,
     errorMsg,
     setErrorMsg,
+    successMsg,
+    setSuccessMsg,
     touched,
     markTouched,
     personal,
@@ -641,6 +799,10 @@ export function useApplyFormController() {
     FieldError,
     fieldBorder,
     handleLogin,
+    handleRegister,
+    handleRequestResetPin,
+    handleResetPassword,
+    handleClaimLegacy,
     handleFileUpload,
     handleFinalSubmit,
     nextStep,
@@ -652,5 +814,19 @@ export function useApplyFormController() {
     applicationStatus,
     isSubmitted,
     progressPercent,
+    authMode,
+    setAuthMode,
+    passwordInput,
+    setPasswordInput,
+    confirmPasswordInput,
+    setConfirmPasswordInput,
+    emailInput,
+    setEmailInput,
+    firstNameInput,
+    setFirstNameInput,
+    lastNameInput,
+    setLastNameInput,
+    pinInput,
+    setPinInput,
   };
 }

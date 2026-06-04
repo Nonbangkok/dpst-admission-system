@@ -15,6 +15,15 @@ import {
   destroySession,
 } from "@/server/auth/session";
 import { getSystemSettings } from "@/lib/system-settings";
+import {
+  getClientIp,
+  checkRateLimit,
+  incrementFailedAttempts,
+  resetFailedAttempts,
+  hashPassword,
+  verifyPassword,
+  generateNumericPin,
+} from "@/server/auth/security";
 
 function parseDatabaseError(error: unknown, defaultMessage: string): string {
   if (error instanceof Error) {
@@ -133,10 +142,9 @@ async function findOrCreateDraftApplication(nationalId: string) {
 }
 
 /**
- * Validates and logs in an applicant using their 13-digit National ID.
- * If they do not exist, it marks them as a new registration.
+ * Validates and logs in an applicant using their 13-digit National ID and password.
  */
-export async function loginOrCreateApplication(nationalId: string) {
+export async function loginApplicant(nationalId: string, password?: string) {
   if (!validateThaiNationalId(nationalId)) {
     return {
       success: false,
@@ -144,7 +152,18 @@ export async function loginOrCreateApplication(nationalId: string) {
     };
   }
 
-  // Find the existing application
+  // 1. Rate Limiting Check
+  const ipAddress = await getClientIp();
+  try {
+    await checkRateLimit(ipAddress);
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "คุณถูกบล็อกการเข้าสู่ระบบชั่วคราว",
+    };
+  }
+
+  // 2. Find the existing application
   const existingApp = await db.query.applications.findFirst({
     where: eq(applications.nationalId, nationalId),
     with: {
@@ -153,32 +172,326 @@ export async function loginOrCreateApplication(nationalId: string) {
     },
   });
 
-  await setSession({ nationalId });
-
-  if (existingApp) {
-    const isLocked = ["ranked", "exported"].includes(existingApp.status);
+  if (!existingApp) {
     return {
-      success: true,
-      isNew: false,
-      isLocked,
-      application: mapApplicationForClient(existingApp),
+      success: false,
+      error: "ไม่พบเลขประจำตัวประชาชนนี้ในระบบ กรุณาลงทะเบียนสมัครใหม่",
     };
   }
 
-  // Pre-create draft row so uploads & auto-save work immediately for new applicants
-  const draft = await findOrCreateDraftApplication(nationalId);
-  const draftWithRelations = await db.query.applications.findFirst({
-    where: eq(applications.id, draft.id),
+  // 3. Check for Legacy Account (no password set yet)
+  if (!existingApp.passwordHash) {
+    return {
+      success: true,
+      isLegacy: true,
+      nationalId,
+    };
+  }
+
+  // 4. Verify password
+  if (!password) {
+    return {
+      success: false,
+      error: "กรุณากรอกรหัสผ่าน",
+    };
+  }
+
+  const isPasswordValid = verifyPassword(password, existingApp.passwordHash);
+  if (!isPasswordValid) {
+    const { blockedUntil } = await incrementFailedAttempts(ipAddress);
+    if (blockedUntil) {
+      return {
+        success: false,
+        error: "คุณกรอกรหัสผ่านผิดเกินกำหนด ระบบระงับการใช้งาน IP ของคุณชั่วคราวเป็นเวลา 15 นาที",
+      };
+    }
+    return {
+      success: false,
+      error: "รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง",
+    };
+  }
+
+  // Success: reset attempts and set session
+  await resetFailedAttempts(ipAddress);
+  await setSession({ nationalId });
+
+  const isLocked = ["ranked", "exported"].includes(existingApp.status);
+  return {
+    success: true,
+    isNew: false,
+    isLocked,
+    isLegacy: false,
+    application: mapApplicationForClient(existingApp),
+  };
+}
+
+/**
+ * Registers a new candidate and pre-creates their draft application.
+ */
+export async function registerApplicant(input: {
+  nationalId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  password?: string;
+}) {
+  if (!validateThaiNationalId(input.nationalId)) {
+    return {
+      success: false,
+      error: "เลขประจำตัวประชาชนไม่ถูกต้องตามรูปแบบของกระทรวงมหาดไทย",
+    };
+  }
+
+  if (!input.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) {
+    return {
+      success: false,
+      error: "กรุณากรอกอีเมลให้ถูกต้องตามรูปแบบ",
+    };
+  }
+
+  if (!input.firstName.trim() || !input.lastName.trim()) {
+    return {
+      success: false,
+      error: "กรุณากรอกชื่อและนามสกุล",
+    };
+  }
+
+  if (!input.password || input.password.length < 6) {
+    return {
+      success: false,
+      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
+    };
+  }
+
+  // Check if nationalId already exists
+  const existing = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, input.nationalId),
+  });
+
+  if (existing) {
+    return {
+      success: false,
+      error: "เลขประจำตัวประชาชนนี้มีอยู่ในระบบแล้ว กรุณาเข้าสู่ระบบ",
+    };
+  }
+
+  const hashedPassword = hashPassword(input.password);
+
+  try {
+    const [created] = await db
+      .insert(applications)
+      .values({
+        nationalId: input.nationalId,
+        email: input.email,
+        firstName: input.firstName.trim(),
+        lastName: input.lastName.trim(),
+        passwordHash: hashedPassword,
+        status: "draft",
+        title: "",
+        announcementOrder: null,
+        phone: "",
+        guardianPhone: "",
+        addressNo: "",
+        addressSubdistrict: "",
+        addressDistrict: "",
+        addressProvince: "",
+        addressZipcode: "",
+        schoolName: "",
+        schoolProvince: "",
+      })
+      .returning();
+
+    await setSession({ nationalId: input.nationalId });
+
+    const draftWithRelations = await db.query.applications.findFirst({
+      where: eq(applications.id, created.id),
+      with: { grades: true, attachments: true },
+    });
+
+    return {
+      success: true,
+      isNew: true,
+      isLocked: false,
+      application: draftWithRelations ? mapApplicationForClient(draftWithRelations) : null,
+    };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: parseDatabaseError(error, "ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"),
+    };
+  }
+}
+
+/**
+ * Claims a legacy account by setting a password for the first time.
+ */
+export async function claimLegacyAccount(nationalId: string, password?: string) {
+  if (!password || password.length < 6) {
+    return {
+      success: false,
+      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
+    };
+  }
+
+  const existingApp = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, nationalId),
+  });
+
+  if (!existingApp) {
+    return {
+      success: false,
+      error: "ไม่พบข้อมูลผู้สมัครในระบบ",
+    };
+  }
+
+  if (existingApp.passwordHash) {
+    return {
+      success: false,
+      error: "บัญชีนี้มีการตั้งรหัสผ่านไว้แล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านหลัก",
+    };
+  }
+
+  const hashedPassword = hashPassword(password);
+  await db
+    .update(applications)
+    .set({ passwordHash: hashedPassword, updatedAt: new Date() })
+    .where(eq(applications.nationalId, nationalId));
+
+  await setSession({ nationalId });
+
+  const appWithRelations = await db.query.applications.findFirst({
+    where: eq(applications.id, existingApp.id),
     with: { grades: true, attachments: true },
   });
 
+  const isLocked = ["ranked", "exported"].includes(existingApp.status);
+
   return {
     success: true,
-    isNew: true,
-    isLocked: false,
-    application: draftWithRelations
-      ? mapApplicationForClient(draftWithRelations)
-      : null,
+    isNew: false,
+    isLocked,
+    application: appWithRelations ? mapApplicationForClient(appWithRelations) : null,
+  };
+}
+
+/**
+ * Requests a 6-digit reset PIN to be logged / sent to the candidate's email.
+ */
+export async function requestPasswordResetPin(nationalId: string, email: string) {
+  if (!validateThaiNationalId(nationalId)) {
+    return {
+      success: false,
+      error: "เลขประจำตัวประชาชนไม่ถูกต้องตามรูปแบบของกระทรวงมหาดไทย",
+    };
+  }
+
+  const app = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, nationalId),
+  });
+
+  if (!app) {
+    return {
+      success: false,
+      error: "ไม่พบเลขประจำตัวประชาชนนี้ในระบบ",
+    };
+  }
+
+  if (!app.email || app.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+    return {
+      success: false,
+      error: "อีเมลไม่ตรงกับข้อมูลในระบบ กรุณาตรวจสอบและกรอกใหม่อีกครั้ง",
+    };
+  }
+
+  const pin = generateNumericPin();
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 mins expiry
+
+  await db
+    .update(applications)
+    .set({
+      resetPin: pin,
+      resetPinExpiresAt: expiresAt,
+      updatedAt: new Date(),
+    })
+    .where(eq(applications.id, app.id));
+
+  // Simulating email sending by printing to Console
+  console.log(`\n==================================================`);
+  console.log(`[EMAIL OTP PIN - PASSWORD RESET]`);
+  console.log(`To Candidate: ${app.firstName} ${app.lastName} (${email})`);
+  console.log(`Reset PIN: ${pin}`);
+  console.log(`Expires At: ${expiresAt.toLocaleString()}`);
+  console.log(`==================================================\n`);
+
+  return {
+    success: true,
+    message: "ระบบได้ส่งรหัส PIN ไปยังอีเมลของคุณแล้ว (กรุณาตรวจสอบในคอนโซลของเซิร์ฟเวอร์ขณะทดสอบพัฒนา)",
+  };
+}
+
+/**
+ * Resets candidate password using the 6-digit OTP PIN.
+ */
+export async function resetPasswordWithPin(input: {
+  nationalId: string;
+  pin: string;
+  password?: string;
+}) {
+  if (!input.pin || input.pin.length !== 6) {
+    return {
+      success: false,
+      error: "รหัส PIN ต้องมีความยาว 6 หลัก",
+    };
+  }
+
+  if (!input.password || input.password.length < 6) {
+    return {
+      success: false,
+      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
+    };
+  }
+
+  const app = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, input.nationalId),
+  });
+
+  if (!app || !app.resetPin || !app.resetPinExpiresAt) {
+    return {
+      success: false,
+      error: "รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่",
+    };
+  }
+
+  const now = new Date();
+  if (now > new Date(app.resetPinExpiresAt)) {
+    return {
+      success: false,
+      error: "รหัส PIN นี้หมดอายุแล้ว กรุณาทำการร้องขอรหัสใหม่อีกครั้ง",
+    };
+  }
+
+  if (app.resetPin !== input.pin) {
+    return {
+      success: false,
+      error: "รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง",
+    };
+  }
+
+  const hashedPassword = hashPassword(input.password);
+
+  await db
+    .update(applications)
+    .set({
+      passwordHash: hashedPassword,
+      resetPin: null,
+      resetPinExpiresAt: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(applications.id, app.id));
+
+  return {
+    success: true,
+    message: "เปลี่ยนรหัสผ่านสำเร็จแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่",
   };
 }
 

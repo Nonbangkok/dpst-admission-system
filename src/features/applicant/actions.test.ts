@@ -20,13 +20,15 @@ vi.mock("@/lib/system-settings", () => ({
 }));
 
 import {
-  loginOrCreateApplication,
+  loginApplicant,
+  registerApplicant,
   submitOrUpdateApplication,
   getApplicationStatus,
 } from "./actions";
+import { hashPassword } from "@/server/auth/security";
 import { db } from "@/db";
 
-// Mock next/headers cookies
+// Mock next/headers cookies and headers
 vi.mock("next/headers", () => {
   const store = new Map();
   return {
@@ -35,21 +37,33 @@ vi.mock("next/headers", () => {
       set: (name: string, value: string) => store.set(name, value),
       delete: (name: string) => store.delete(name),
     }),
+    headers: () => ({
+      get: () => "127.0.0.1",
+    }),
   };
 });
 
-// Mock database client
+// Mock database client with chainable query builder
 vi.mock("@/db", () => {
+  const chain = {
+    values: vi.fn().mockReturnThis(),
+    set: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    returning: vi.fn().mockResolvedValue([{ id: 1 }]),
+  };
   const mockDb = {
     query: {
       applications: {
         findFirst: vi.fn(),
       },
+      loginAttempts: {
+        findFirst: vi.fn().mockResolvedValue(undefined),
+      },
     },
     transaction: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    insert: vi.fn(),
+    update: vi.fn().mockReturnValue(chain),
+    delete: vi.fn().mockReturnValue(chain),
+    insert: vi.fn().mockReturnValue(chain),
   };
   return {
     db: mockDb,
@@ -91,49 +105,47 @@ describe("Applicant Actions", () => {
     vi.clearAllMocks();
   });
 
-  describe("loginOrCreateApplication", () => {
-    it("returns validation error for invalid national ID format", async () => {
-      const res = await loginOrCreateApplication("invalid-id");
+  describe("loginApplicant and registerApplicant", () => {
+    it("returns validation error for invalid national ID format in login", async () => {
+      const res = await loginApplicant("invalid-id", "password");
       expect(res.success).toBe(false);
       expect(res.error).toContain("เลขประจำตัวประชาชนไม่ถูกต้อง");
     });
 
-    it("returns isNew: true and creates draft if application is not found", async () => {
-      const draftApp = {
-        id: 1,
-        status: "draft",
-        nationalId: "1200100412340",
-        title: "",
-        firstName: "",
-        lastName: "",
-        announcementOrder: null,
-        gpax: null,
-        mathGpa: null,
-        scienceGpa: null,
-        englishGpa: null,
-        grades: [],
-        attachments: [],
-      };
-
-      vi.mocked(db.query.applications.findFirst)
-        .mockResolvedValueOnce(undefined as never)
-        .mockResolvedValueOnce(undefined as never)
-        .mockResolvedValueOnce(draftApp as never);
-
-      vi.mocked(db.insert).mockReturnValue({
-        values: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([{ id: 1, nationalId: "1200100412340", status: "draft" }]),
-        }),
-      } as never);
-
-      const res = await loginOrCreateApplication("1200100412340");
-      expect(res.success).toBe(true);
-      expect(res.isNew).toBe(true);
-      expect(res.application).toBeDefined();
-      expect((res as { application?: { nationalId: string } }).application?.nationalId).toBe("1200100412340");
+    it("returns error if account is not found in login", async () => {
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(undefined as never);
+      const res = await loginApplicant("1200100412340", "password");
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("ไม่พบเลขประจำตัวประชาชนนี้ในระบบ");
     });
 
-    it("loads candidate data and checks locking if application already exists", async () => {
+    it("returns isLegacy: true if no passwordHash exists", async () => {
+      const mockApp = {
+        id: 42,
+        nationalId: "1200100412340",
+        passwordHash: null,
+      };
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
+      const res = await loginApplicant("1200100412340");
+      expect(res.success).toBe(true);
+      expect(res.isLegacy).toBe(true);
+    });
+
+    it("returns error for incorrect password", async () => {
+      const correctHash = hashPassword("correct-password");
+      const mockApp = {
+        id: 42,
+        nationalId: "1200100412340",
+        passwordHash: correctHash,
+      };
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
+      const res = await loginApplicant("1200100412340", "wrong-password");
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("รหัสผ่านไม่ถูกต้อง");
+    });
+
+    it("logs in successfully if password is correct", async () => {
+      const correctHash = hashPassword("correct-password");
       const mockApp = {
         id: 42,
         status: "submitted",
@@ -141,44 +153,54 @@ describe("Applicant Actions", () => {
         title: "นาย",
         firstName: "ทดสอบ",
         lastName: "ระบบ",
-        announcementOrder: 1,
+        passwordHash: correctHash,
         gpax: "3.90",
         mathGpa: "4.00",
         scienceGpa: "3.80",
         englishGpa: "3.75",
-        grades: [
-          { subjectGroup: "math", semester: 1, courseCode: "ค21101", courseName: "คณิตศาสตร์", credit: "1.50", grade: "4.00" },
-        ],
-        attachments: [],
-      };
-
-      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
-
-      const res = await loginOrCreateApplication("1200100412340");
-      expect(res.success).toBe(true);
-      expect(res.isNew).toBe(false);
-      expect(res.isLocked).toBe(false);
-      expect(res.application).toBeDefined();
-      expect(res.application?.gpax).toBe(3.90);
-    });
-
-    it("detects application as locked if status is ranked/exported", async () => {
-      const mockApp = {
-        id: 42,
-        status: "ranked",
-        nationalId: "1200100412340",
-        firstName: "ทดสอบ",
-        lastName: "ระบบ",
-        announcementOrder: 1,
         grades: [],
         attachments: [],
       };
-
       vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
-
-      const res = await loginOrCreateApplication("1200100412340");
+      const res = await loginApplicant("1200100412340", "correct-password");
       expect(res.success).toBe(true);
-      expect(res.isLocked).toBe(true);
+      expect(res.isLegacy).toBe(false);
+      expect(res.isLocked).toBe(false);
+    });
+
+    it("registers new candidate successfully", async () => {
+      const mockApp = {
+        id: 1,
+        status: "draft",
+        nationalId: "1200100412340",
+        email: "test@example.com",
+        firstName: "สมชาย",
+        lastName: "ใจดี",
+        grades: [],
+        attachments: [],
+      };
+      
+      vi.mocked(db.query.applications.findFirst)
+        .mockResolvedValueOnce(undefined as never)
+        .mockResolvedValueOnce(mockApp as never);
+
+      vi.mocked(db.insert).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([{ id: 1, nationalId: "1200100412340", status: "draft" }]),
+        }),
+      } as never);
+
+      const res = await registerApplicant({
+        nationalId: "1200100412340",
+        email: "test@example.com",
+        firstName: "สมชาย",
+        lastName: "ใจดี",
+        password: "secure-password",
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.isNew).toBe(true);
+      expect(res.application).toBeDefined();
     });
   });
 

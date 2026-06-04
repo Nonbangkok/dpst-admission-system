@@ -53,8 +53,8 @@ export default function NewsFeedPage() {
     setLightboxIndex((prev) => (prev === lightboxImages.length - 1 ? 0 : prev + 1));
   };
 
-  const formatThaiDate = (dateStr: string) => {
-    const d = new Date(dateStr);
+  const formatThaiDate = (dateStrOrDate: string | Date) => {
+    const d = new Date(dateStrOrDate);
     return d.toLocaleDateString("th-TH", {
       day: "2-digit",
       month: "short",
