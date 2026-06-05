@@ -24,6 +24,7 @@ import {
   verifyPassword,
   generateNumericPin,
 } from "@/server/auth/security";
+import { sendResetPinEmail } from "@/server/utils/email";
 
 function parseDatabaseError(error: unknown, defaultMessage: string): string {
   if (error instanceof Error) {
@@ -231,8 +232,8 @@ export async function loginApplicant(nationalId: string, password?: string) {
 export async function registerApplicant(input: {
   nationalId: string;
   email: string;
-  firstName: string;
-  lastName: string;
+  firstName?: string;
+  lastName?: string;
   password?: string;
 }) {
   if (!validateThaiNationalId(input.nationalId)) {
@@ -249,17 +250,10 @@ export async function registerApplicant(input: {
     };
   }
 
-  if (!input.firstName.trim() || !input.lastName.trim()) {
+  if (!input.password || input.password.length < 8) {
     return {
       success: false,
-      error: "กรุณากรอกชื่อและนามสกุล",
-    };
-  }
-
-  if (!input.password || input.password.length < 6) {
-    return {
-      success: false,
-      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
+      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร",
     };
   }
 
@@ -283,8 +277,8 @@ export async function registerApplicant(input: {
       .values({
         nationalId: input.nationalId,
         email: input.email,
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
+        firstName: (input.firstName || "").trim(),
+        lastName: (input.lastName || "").trim(),
         passwordHash: hashedPassword,
         status: "draft",
         title: "",
@@ -326,10 +320,10 @@ export async function registerApplicant(input: {
  * Claims a legacy account by setting a password for the first time.
  */
 export async function claimLegacyAccount(nationalId: string, password?: string) {
-  if (!password || password.length < 6) {
+  if (!password || password.length < 8) {
     return {
       success: false,
-      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
+      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร",
     };
   }
 
@@ -415,17 +409,61 @@ export async function requestPasswordResetPin(nationalId: string, email: string)
     })
     .where(eq(applications.id, app.id));
 
-  // Simulating email sending by printing to Console
-  console.log(`\n==================================================`);
-  console.log(`[EMAIL OTP PIN - PASSWORD RESET]`);
-  console.log(`To Candidate: ${app.firstName} ${app.lastName} (${email})`);
-  console.log(`Reset PIN: ${pin}`);
-  console.log(`Expires At: ${expiresAt.toLocaleString()}`);
-  console.log(`==================================================\n`);
+  // Send email using Resend (falls back to console if API key is not configured)
+  try {
+    await sendResetPinEmail(email, pin);
+  } catch (err) {
+    console.error("Failed to send reset PIN email via Resend, console fallback is active:", err);
+  }
 
   return {
     success: true,
-    message: "ระบบได้ส่งรหัส PIN ไปยังอีเมลของคุณแล้ว (กรุณาตรวจสอบในคอนโซลของเซิร์ฟเวอร์ขณะทดสอบพัฒนา)",
+    message: "ระบบได้ส่งรหัส PIN ไปยังอีเมลของคุณแล้ว กรุณาตรวจสอบในกล่องจดหมาย",
+  };
+}
+
+/**
+ * Verifies if the reset PIN is valid and not expired.
+ */
+export async function verifyResetPin(input: {
+  nationalId: string;
+  pin: string;
+}) {
+  if (!input.pin || input.pin.length !== 6) {
+    return {
+      success: false,
+      error: "รหัส PIN ต้องมีความยาว 6 หลัก",
+    };
+  }
+
+  const app = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, input.nationalId),
+  });
+
+  if (!app || !app.resetPin || !app.resetPinExpiresAt) {
+    return {
+      success: false,
+      error: "รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่",
+    };
+  }
+
+  const now = new Date();
+  if (now > new Date(app.resetPinExpiresAt)) {
+    return {
+      success: false,
+      error: "รหัส PIN นี้หมดอายุแล้ว กรุณาทำการร้องขอรหัสใหม่อีกครั้ง",
+    };
+  }
+
+  if (app.resetPin !== input.pin) {
+    return {
+      success: false,
+      error: "รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง",
+    };
+  }
+
+  return {
+    success: true,
   };
 }
 
@@ -444,10 +482,10 @@ export async function resetPasswordWithPin(input: {
     };
   }
 
-  if (!input.password || input.password.length < 6) {
+  if (!input.password || input.password.length < 8) {
     return {
       success: false,
-      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
+      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร",
     };
   }
 

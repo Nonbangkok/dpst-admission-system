@@ -9,7 +9,6 @@ import {
   AlertCircle,
   Lock,
   Mail,
-  User,
   KeyRound,
   ArrowLeft,
 } from "lucide-react";
@@ -41,15 +40,12 @@ export function LoginView() {
     setConfirmPasswordInput,
     emailInput,
     setEmailInput,
-    firstNameInput,
-    setFirstNameInput,
-    lastNameInput,
-    setLastNameInput,
     pinInput,
     setPinInput,
     handleLogin,
     handleRegister,
     handleRequestResetPin,
+    handleVerifyPin,
     handleResetPassword,
     handleClaimLegacy,
   } = useApplyForm();
@@ -69,9 +65,11 @@ export function LoginView() {
       case "register":
         return "ลงทะเบียนสมัครใหม่";
       case "forgot":
-        return "ลืมรหัสผ่าน / ขอรหัส PIN";
+        return "ลืมรหัสผ่าน";
       case "verify_pin":
-        return "ยืนยันรหัส PIN และตั้งรหัสผ่าน";
+        return "ยืนยันรหัส PIN";
+      case "set_new_password":
+        return "ตั้งรหัสผ่านใหม่";
       case "legacy":
         return "ตั้งรหัสผ่านเพื่อเปิดใช้งานบัญชี";
       case "login":
@@ -87,7 +85,9 @@ export function LoginView() {
       case "forgot":
         return "ระบุเลขบัตรประชาชนและอีเมลเพื่อขอรับรหัส PIN 6 หลักในการตั้งรหัสผ่านใหม่";
       case "verify_pin":
-        return "กรอกรหัส PIN 6 หลักที่ได้รับทางอีเมล (ตรวจสอบใน Console) พร้อมรหัสผ่านใหม่";
+        return "กรุณากรอกรหัส PIN 6 หลักที่ได้รับทางอีเมล";
+      case "set_new_password":
+        return "กรุณาตั้งรหัสผ่านใหม่สำหรับเข้าใช้งานระบบ";
       case "legacy":
         return "พบข้อมูลประวัติสมัครของท่านแล้ว กรุณาตั้งรหัสผ่านสำหรับการล็อกอินเข้าถึงข้อมูลในครั้งถัดไป";
       case "login":
@@ -103,6 +103,8 @@ export function LoginView() {
       case "forgot":
         return handleRequestResetPin(e);
       case "verify_pin":
+        return handleVerifyPin(e);
+      case "set_new_password":
         return handleResetPassword(e);
       case "legacy":
         return handleClaimLegacy(e);
@@ -118,9 +120,9 @@ export function LoginView() {
         <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full pointer-events-none" />
 
         <CardContent className="flex flex-col items-center mb-6 text-center space-y-3 pt-0">
-          <div className="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-zinc-800/40 border border-slate-100 dark:border-zinc-800/50 rounded-2xl shadow-sm mb-2 shrink-0">
-            <img src="/dpste_logo.png" alt="DPSTE Seal" className="h-10 w-auto object-contain shrink-0" />
-            <img src="/dpste.png" alt="DPSTE Logo" className="h-7 w-auto object-contain shrink-0" />
+          <div className="flex items-center gap-3.5 p-3.5">
+            <img src="/dpste_logo.png" alt="DPSTE Seal" className="h-13 w-auto object-contain shrink-0" />
+            <img src="/dpste.png" alt="DPSTE Logo" className="h-11 w-auto object-contain shrink-0" />
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
             {getFormTitle()}
@@ -133,103 +135,68 @@ export function LoginView() {
         <CardContent className="pt-0">
           <form onSubmit={handleSubmit} className="space-y-4">
             
-            {/* National ID Input (Shown in all modes, disabled in verify_pin/legacy) */}
-            <div className="space-y-1.5">
-              <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
-                เลขประจำตัวประชาชน (13 หลัก)
-              </Label>
-              <div className="relative">
-                <Input
-                  type="text"
-                  maxLength={13}
-                  placeholder="กรอกเลขประจำตัวประชาชน"
-                  value={nationalIdInput}
-                  disabled={authMode === "verify_pin" || authMode === "legacy"}
-                  onChange={(e) =>
-                    setNationalIdInput(e.target.value.replace(/[^0-9]/g, ""))
-                  }
-                  className="py-3 px-4 text-center tracking-widest text-lg font-mono h-auto bg-slate-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
-                  required
-                />
-                {nationalIdInput.length === 13 && (
-                  <div className="absolute right-3.5 top-3">
-                    {isValidNationalId ? (
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600">
-                        <Check className="h-3.5 w-3.5" />
-                      </span>
-                    ) : (
-                      <span
-                        className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600"
-                        title="Checksum ไม่ถูกต้อง"
-                      >
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                      </span>
-                    )}
-                  </div>
+            {/* National ID Input (Shown in login, register, forgot, legacy; hidden in verify_pin/set_new_password) */}
+            {!["verify_pin", "set_new_password"].includes(authMode) && (
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
+                  เลขประจำตัวประชาชน (13 หลัก)
+                </Label>
+                <div className="relative">
+                  <Input
+                    type="text"
+                    maxLength={13}
+                    placeholder="กรอกเลขประจำตัวประชาชน"
+                    value={nationalIdInput}
+                    disabled={authMode === "legacy"}
+                    onChange={(e) =>
+                      setNationalIdInput(e.target.value.replace(/[^0-9]/g, ""))
+                    }
+                    className="py-3 px-4 text-center tracking-widest text-lg font-mono h-auto bg-slate-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
+                    required
+                  />
+                  {nationalIdInput.length === 13 && (
+                    <div className="absolute right-3.5 top-3">
+                      {isValidNationalId ? (
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600">
+                          <Check className="h-3.5 w-3.5" />
+                        </span>
+                      ) : (
+                        <span
+                          className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600"
+                          title="Checksum ไม่ถูกต้อง"
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {nationalIdInput.length === 13 && !isValidNationalId && (
+                  <p className={formStyles.fieldError}>
+                    กรุณากรอกเลขประจำตัวประชาชนให้ถูกต้อง
+                  </p>
                 )}
               </div>
-              {nationalIdInput.length === 13 && !isValidNationalId && (
-                <p className={formStyles.fieldError}>
-                  กรุณากรอกเลขประจำตัวประชาชนให้ถูกต้องตามกระทรวงมหาดไทย
-                </p>
-              )}
-            </div>
+            )}
 
-            {/* Register Mode Specific Fields (Name & Email) */}
+            {/* Register Mode Specific Fields (Email Only) */}
             {authMode === "register" && (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
-                      ชื่อจริง (ภาษาไทย)
-                    </Label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                      <Input
-                        type="text"
-                        placeholder="ชื่อจริง"
-                        value={firstNameInput}
-                        onChange={(e) => setFirstNameInput(e.target.value)}
-                        className="pl-9 py-2.5 h-auto bg-slate-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
-                      นามสกุล (ภาษาไทย)
-                    </Label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                      <Input
-                        type="text"
-                        placeholder="นามสกุล"
-                        value={lastNameInput}
-                        onChange={(e) => setLastNameInput(e.target.value)}
-                        className="pl-9 py-2.5 h-auto bg-slate-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
-                        required
-                      />
-                    </div>
-                  </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
+                  อีเมลติดต่อ
+                </Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+                  <Input
+                    type="email"
+                    placeholder="example@email.com"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    className="pl-9 py-3 h-auto bg-slate-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
+                    required
+                  />
                 </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
-                    อีเมลติดต่อ
-                  </Label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
-                    <Input
-                      type="email"
-                      placeholder="example@email.com"
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
-                      className="pl-9 py-3 h-auto bg-slate-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
-                      required
-                    />
-                  </div>
-                </div>
-              </>
+              </div>
             )}
 
             {/* Forgot Mode Specific Fields (Email Only) */}
@@ -266,7 +233,7 @@ export function LoginView() {
                     placeholder="กรอกรหัส PIN 6 หลัก"
                     value={pinInput}
                     onChange={(e) => setPinInput(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="pl-9 py-3 text-center tracking-[0.5em] text-lg font-bold h-auto bg-slate-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
+                    className="pl-9 py-3 text-lg h-auto bg-slate-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
                     required
                   />
                 </div>
@@ -274,11 +241,11 @@ export function LoginView() {
             )}
 
             {/* Password Field (Login, Register, Reset, and Legacy setups) */}
-            {authMode !== "forgot" && (
+            {["login", "register", "set_new_password", "legacy"].includes(authMode) && (
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center">
                   <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
-                    {authMode === "login" ? "รหัสผ่าน" : "รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)"}
+                    {authMode === "login" ? "รหัสผ่าน" : "รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)"}
                   </Label>
                   {authMode === "login" && (
                     <button
@@ -301,11 +268,16 @@ export function LoginView() {
                     required
                   />
                 </div>
+                {authMode !== "login" && passwordInput.length > 0 && passwordInput.length < 8 && (
+                  <p className="text-xs text-rose-500 font-medium mt-1">
+                    รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร
+                  </p>
+                )}
               </div>
             )}
 
             {/* Confirm Password Field (Register, Reset, and Legacy setups) */}
-            {["register", "verify_pin", "legacy"].includes(authMode) && (
+            {["register", "set_new_password", "legacy"].includes(authMode) && (
               <div className="space-y-1.5">
                 <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
                   ยืนยันรหัสผ่านใหม่อีกครั้ง
@@ -345,7 +317,11 @@ export function LoginView() {
             {/* Action Submit Button */}
             <Button
               type="submit"
-              disabled={loading || !isValidNationalId || (["register", "verify_pin", "legacy"].includes(authMode) && passwordInput !== confirmPasswordInput)}
+              disabled={
+                loading ||
+                (!["verify_pin", "set_new_password"].includes(authMode) && !isValidNationalId) ||
+                (["register", "set_new_password", "legacy"].includes(authMode) && passwordInput !== confirmPasswordInput)
+              }
               className="w-full py-3.5 h-auto font-bold rounded-xl gap-2 mt-4 transition-all"
             >
               {loading ? (
@@ -356,7 +332,8 @@ export function LoginView() {
                     {authMode === "login" && "เข้าสู่หน้าใบสมัคร"}
                     {authMode === "register" && "ยืนยันการลงทะเบียน"}
                     {authMode === "forgot" && "ขอรับรหัส PIN"}
-                    {authMode === "verify_pin" && "รีเซ็ตรหัสผ่าน"}
+                    {authMode === "verify_pin" && "ยืนยันรหัส PIN"}
+                    {authMode === "set_new_password" && "ตั้งรหัสผ่านใหม่"}
                     {authMode === "legacy" && "ตั้งรหัสผ่านเข้าใช้งาน"}
                   </span>
                   <ArrowRight className="h-4 w-4" />

@@ -140,7 +140,7 @@ export default function ContactPage() {
               <div className="space-y-4 border-t border-slate-100 dark:border-zinc-800/80 pt-6">
                 <div className="flex items-center gap-3">
                   <img src="/dpste_logo.png" alt="Emblems" className="h-12 w-auto object-contain" />
-                  <img src="/dpste.png" alt="DPST Text" className="h-9 w-auto object-contain" />
+                  <img src="/dpste.png" alt="DPST Text" className="h-10 w-auto object-contain" />
                 </div>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed font-semibold">
                   โครงการพัฒนาและส่งเสริมผู้มีความสามารถพิเศษทางวิทยาศาสตร์และเทคโนโลยี ศูนย์โรงเรียนเบญจมราชูทิศ นครศรีธรรมราช

@@ -24,6 +24,8 @@ import {
   registerApplicant,
   submitOrUpdateApplication,
   getApplicationStatus,
+  verifyResetPin,
+  resetPasswordWithPin,
 } from "./actions";
 import { hashPassword } from "@/server/auth/security";
 import { db } from "@/db";
@@ -327,6 +329,86 @@ describe("Applicant Actions", () => {
       expect(res.status).toBe("rejected");
       expect(res.rejectionReason).toBe("ภาพถ่าย ปพ.1 ไม่ชัดเจน กรุณาอัปโหลดใหม่");
       expect(res.submittedAt).toBeDefined();
+    });
+  });
+
+  describe("verifyResetPin", () => {
+    it("returns error if pin is not 6 digits", async () => {
+      const res = await verifyResetPin({ nationalId: "1200100412340", pin: "123" });
+      expect(res.success).toBe(false);
+      expect(res.error).toBe("รหัส PIN ต้องมีความยาว 6 หลัก");
+    });
+
+    it("returns error if application or pin requests not found", async () => {
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(undefined as never);
+      const res = await verifyResetPin({ nationalId: "1200100412340", pin: "123456" });
+      expect(res.success).toBe(false);
+      expect(res.error).toBe("รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่");
+    });
+
+    it("returns error if PIN is expired", async () => {
+      const expiredApp = {
+        id: 1,
+        nationalId: "1200100412340",
+        resetPin: "123456",
+        resetPinExpiresAt: new Date(Date.now() - 5000), // expired 5s ago
+      };
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(expiredApp as never);
+      const res = await verifyResetPin({ nationalId: "1200100412340", pin: "123456" });
+      expect(res.success).toBe(false);
+      expect(res.error).toBe("รหัส PIN นี้หมดอายุแล้ว กรุณาทำการร้องขอรหัสใหม่อีกครั้ง");
+    });
+
+    it("returns error if PIN does not match", async () => {
+      const mockApp = {
+        id: 1,
+        nationalId: "1200100412340",
+        resetPin: "123456",
+        resetPinExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      };
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
+      const res = await verifyResetPin({ nationalId: "1200100412340", pin: "654321" });
+      expect(res.success).toBe(false);
+      expect(res.error).toBe("รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง");
+    });
+
+    it("returns success if PIN is valid and not expired", async () => {
+      const mockApp = {
+        id: 1,
+        nationalId: "1200100412340",
+        resetPin: "123456",
+        resetPinExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      };
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
+      const res = await verifyResetPin({ nationalId: "1200100412340", pin: "123456" });
+      expect(res.success).toBe(true);
+    });
+  });
+
+  describe("resetPasswordWithPin", () => {
+    it("returns error if pin is not 6 digits", async () => {
+      const res = await resetPasswordWithPin({ nationalId: "1200100412340", pin: "123", password: "new-password" });
+      expect(res.success).toBe(false);
+      expect(res.error).toBe("รหัส PIN ต้องมีความยาว 6 หลัก");
+    });
+
+    it("returns error if password is less than 8 chars", async () => {
+      const res = await resetPasswordWithPin({ nationalId: "1200100412340", pin: "123456", password: "short" });
+      expect(res.success).toBe(false);
+      expect(res.error).toBe("รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร");
+    });
+
+    it("resets password successfully when PIN is valid", async () => {
+      const mockApp = {
+        id: 1,
+        nationalId: "1200100412340",
+        resetPin: "123456",
+        resetPinExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      };
+      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
+      const res = await resetPasswordWithPin({ nationalId: "1200100412340", pin: "123456", password: "new-secure-password" });
+      expect(res.success).toBe(true);
+      expect(res.message).toContain("เปลี่ยนรหัสผ่านสำเร็จแล้ว");
     });
   });
 });

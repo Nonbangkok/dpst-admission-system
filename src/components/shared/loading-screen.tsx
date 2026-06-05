@@ -11,11 +11,11 @@ export function LoadingScreen({ message = "กำลังโหลดระบ�
     <div className="relative flex flex-col items-center justify-center min-h-screen w-full bg-slate-50 dark:bg-zinc-950 font-prompt overflow-hidden">
       {/* Visual background elements */}
       <div className="pointer-events-none absolute inset-0 opacity-40 dpst-grid-pattern z-0" />
-      <div className="pointer-events-none absolute h-64 w-64 rounded-full bg-indigo-500/5 blur-3xl dark:bg-indigo-500/10 z-0" />
+      <div className="pointer-events-none absolute h-96 w-96 rounded-full bg-indigo-500/5 blur-3xl dark:bg-indigo-500/10 z-0" />
 
       <div className="relative z-10 flex flex-col items-center gap-8">
         {/* Loading Animation Ring */}
-        <div className="relative flex items-center justify-center h-28 w-28">
+        <div className="relative flex items-center justify-center h-48 w-48">
           {/* Glowing blur background */}
           <div className="absolute -inset-4 rounded-full bg-indigo-500/8 dark:bg-indigo-400/12 blur-xl animate-pulse" />
 
@@ -27,11 +27,11 @@ export function LoadingScreen({ message = "กำลังโหลดระบ�
           <div className="absolute inset-2 rounded-full border-2 border-transparent border-b-indigo-500/60 dark:border-b-indigo-400/60 animate-[spin_1.5s_linear_infinite_reverse]" />
 
           {/* Centered Brand Logo */}
-          <div className="absolute inset-0 flex items-center justify-center p-5 select-none">
+          <div className="absolute inset-0 flex items-center justify-center p-3 select-none">
             <img
               src="/dpste.png"
               alt="DPST Logo"
-              className="h-6 w-auto object-contain animate-pulse max-w-full"
+              className="h-10 w-auto object-contain animate-pulse max-w-full"
             />
           </div>
         </div>

@@ -53,7 +53,7 @@ export default function AdminLoginPage() {
         {/* Centered Brand Logos Stacked Vertically */}
         <div className="flex flex-col items-center gap-4 select-none">
           <img src="/dpste_logo.png" alt="Royal & School Emblems" className="h-14 sm:h-16 w-auto object-contain" />
-          <img src="/dpste.png" alt="DPST Logo Text" className="h-8 sm:h-10 w-auto object-contain" />
+          <img src="/dpste.png" alt="DPST Logo Text" className="h-12 sm:h-14 w-auto object-contain" />
         </div>
 
         {/* Homepage-styled Glassmorphic Login Card */}

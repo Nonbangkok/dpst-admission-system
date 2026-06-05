@@ -13,6 +13,7 @@ import {
   claimLegacyAccount,
   requestPasswordResetPin,
   resetPasswordWithPin,
+  verifyResetPin,
   restoreApplicantSession,
   saveApplicationDraft,
   submitOrUpdateApplication,
@@ -79,7 +80,7 @@ export function useApplyFormController() {
   const [applicationStatus, setApplicationStatus] = useState<string | null>(null);
 
   // New authentication form states
-  const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "verify_pin" | "legacy">("login");
+  const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "verify_pin" | "set_new_password" | "legacy">("login");
   const [passwordInput, setPasswordInput] = useState<string>("");
   const [confirmPasswordInput, setConfirmPasswordInput] = useState<string>("");
   const [emailInput, setEmailInput] = useState<string>("");
@@ -443,6 +444,10 @@ export function useApplyFormController() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValidNationalId) return;
+    if (passwordInput.length < 8) {
+      setErrorMsg("รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร");
+      return;
+    }
     if (passwordInput !== confirmPasswordInput) {
       setErrorMsg("รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน");
       return;
@@ -503,8 +508,43 @@ export function useApplyFormController() {
     }
   };
 
+  const handleVerifyPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinInput || pinInput.length !== 6) {
+      setErrorMsg("รหัส PIN ต้องมีความยาว 6 หลัก");
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      const res = await verifyResetPin({
+        nationalId: nationalIdInput,
+        pin: pinInput,
+      });
+
+      if (!res.success) {
+        setErrorMsg(res.error || "รหัส PIN ไม่ถูกต้อง");
+        setLoading(false);
+        return;
+      }
+
+      setAuthMode("set_new_password");
+    } catch {
+      setErrorMsg("เกิดข้อผิดพลาดในการยืนยันรหัส PIN กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (passwordInput.length < 8) {
+      setErrorMsg("รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร");
+      return;
+    }
     if (passwordInput !== confirmPasswordInput) {
       setErrorMsg("รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน");
       return;
@@ -540,6 +580,10 @@ export function useApplyFormController() {
 
   const handleClaimLegacy = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (passwordInput.length < 8) {
+      setErrorMsg("รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร");
+      return;
+    }
     if (passwordInput !== confirmPasswordInput) {
       setErrorMsg("รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน");
       return;
@@ -801,6 +845,7 @@ export function useApplyFormController() {
     handleLogin,
     handleRegister,
     handleRequestResetPin,
+    handleVerifyPin,
     handleResetPassword,
     handleClaimLegacy,
     handleFileUpload,

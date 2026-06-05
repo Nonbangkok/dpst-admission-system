@@ -66,12 +66,12 @@ export function Navbar() {
               <img
                 src="/dpste_logo.png"
                 alt="DPST Royal & School Emblems"
-                className="h-9 sm:h-11 w-auto object-contain transition-all duration-300 group-hover:opacity-85 group-hover:saturate-[0.65]"
+                className="h-9 sm:h-12 w-auto object-contain transition-all duration-300 group-hover:opacity-85 group-hover:saturate-[0.65]"
               />
               <img
                 src="/dpste.png"
                 alt="DPST Logo Text"
-                className="h-6 sm:h-8 w-auto object-contain transition-all duration-300 group-hover:opacity-85 group-hover:saturate-[0.65]"
+                className="h-8 sm:h-10 w-auto object-contain transition-all duration-300 group-hover:opacity-85 group-hover:saturate-[0.65]"
               />
             </div>
           </Link>

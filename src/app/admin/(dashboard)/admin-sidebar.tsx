@@ -121,7 +121,7 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
             <img
               src="/dpste.png"
               alt="DPST Logo Text"
-              className="h-7 w-auto object-contain"
+              className="h-10 w-auto object-contain"
             />
           </div>
 

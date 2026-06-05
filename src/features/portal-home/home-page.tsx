@@ -26,7 +26,10 @@ export default function PortalHomePage() {
             {/* Welcoming Top section */}
             <div className="text-center space-y-4">
               <div className="inline-flex items-center justify-center rounded-3xl ">
-                <img src="/dpste.png" alt="DPSTE Logo" className="h-12 w-auto object-contain select-none" />
+                <div className="flex items-center gap-3">
+                  <img src="/dpste_logo.png" alt="Emblems" className="h-14 w-auto object-contain" />
+                  <img src="/dpste.png" alt="DPSTE Logo" className="h-12 w-auto object-contain select-none" />
+                </div>
               </div>
               <div className="space-y-2">
                 <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">

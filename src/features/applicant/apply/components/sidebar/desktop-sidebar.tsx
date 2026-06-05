@@ -24,8 +24,8 @@ export function DesktopSidebar() {
       <div className={layoutStyles.sidebarHeader}>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <img src="/dpste_logo.png" alt="DPSTE Seal" className="h-10 w-auto object-contain shrink-0" />
-            <img src="/dpste.png" alt="DPSTE Logo" className="h-7 w-auto object-contain shrink-0" />
+            <img src="/dpste_logo.png" alt="DPSTE Seal" className="h-12 w-auto object-contain shrink-0" />
+            <img src="/dpste.png" alt="DPSTE Logo" className="h-9 w-auto object-contain shrink-0" />
           </div>
           <div className="min-w-0">
             <h2 className="font-extrabold text-slate-900 dark:text-white text-s leading-tight">
