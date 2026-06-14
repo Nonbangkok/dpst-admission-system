@@ -2,25 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Menu, X } from "lucide-react";
 
 export function Navbar() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      if (window.scrollY > 10) {
-        setScrolled(true);
-      } else {
-        setScrolled(false);
-      }
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
 
   const navLinks = [
     { label: "ข่าวสาร", href: "/news", activeOn: ["/news"] },
@@ -32,52 +19,40 @@ export function Navbar() {
     setIsOpen(false);
     if (href.startsWith("/#") && pathname === "/") {
       const id = href.replace("/#", "");
-      const element = document.getElementById(id);
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth" });
-      }
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
     }
   };
 
-  const isLinkActive = (item: typeof navLinks[number]) => {
-    if (item.activeOn) {
-      return item.activeOn.some((path) => pathname.startsWith(path));
-    }
-    return pathname === item.href;
-  };
+  const isLinkActive = (item: typeof navLinks[number]) =>
+    item.activeOn
+      ? item.activeOn.some((path) => pathname.startsWith(path))
+      : pathname === item.href;
 
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? "bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md shadow-sm border-b border-slate-200/50 dark:border-zinc-800/50 py-4"
-          : "bg-transparent py-4"
-      }`}
-    >
-      <div className="w-full px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between">
-          {/* Logo Section */}
+    <header className="fixed top-0 left-0 right-0 z-50 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 shadow-sm">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16 sm:h-18">
+
+          {/* Logo */}
           <Link
             href="/"
             onClick={() => handleLinkClick("/")}
-            className="flex items-center group transition-all duration-200 active:scale-[0.98]"
+            className="flex items-center gap-3 shrink-0"
           >
-            <div className="flex items-center gap-3">
-              <img
-                src="/dpste_logo.png"
-                alt="DPST Royal & School Emblems"
-                className="h-9 sm:h-12 w-auto object-contain transition-all duration-300 group-hover:opacity-85 group-hover:saturate-[0.65]"
-              />
-              <img
-                src="/dpste.png"
-                alt="DPST Logo Text"
-                className="h-8 sm:h-10 w-auto object-contain transition-all duration-300 group-hover:opacity-85 group-hover:saturate-[0.65]"
-              />
-            </div>
+            <img
+              src="/dpste_logo.png"
+              alt="DPST Emblems"
+              className="h-9 sm:h-11 w-auto object-contain"
+            />
+            <img
+              src="/dpste.png"
+              alt="DPST Logo Text"
+              className="h-7 sm:h-9 w-auto object-contain"
+            />
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-8">
+          {/* Desktop Nav */}
+          <nav className="hidden md:flex items-center gap-1">
             {navLinks.map((item) => {
               const active = isLinkActive(item);
               return (
@@ -85,25 +60,25 @@ export function Navbar() {
                   key={item.href}
                   href={item.href}
                   onClick={() => handleLinkClick(item.href)}
-                  className={`text-base font-semibold tracking-wide transition-all duration-200 relative py-1.5 ${
+                  className={`relative px-4 py-2 text-sm font-semibold tracking-wide transition-colors ${
                     active
-                      ? "text-indigo-600 dark:text-indigo-400"
-                      : "text-slate-600 dark:text-zinc-300 hover:text-indigo-500 dark:hover:text-indigo-400"
+                      ? "text-[#0b52a7] dark:text-blue-400"
+                      : "text-slate-600 dark:text-zinc-300 hover:text-[#0b52a7] dark:hover:text-blue-400"
                   }`}
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+                    <span className="absolute bottom-0 left-4 right-4 h-0.5 bg-[#0b52a7] dark:bg-blue-400" />
                   )}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Mobile Menu Toggle */}
+          {/* Mobile Toggle */}
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className="md:hidden p-2 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/50 dark:border-zinc-800/50 text-slate-700 dark:text-zinc-300 transition-all active:scale-95"
+            className="md:hidden p-2 text-slate-600 dark:text-zinc-300 hover:text-[#0b52a7] dark:hover:text-blue-400 transition-colors"
             aria-label="Toggle navigation menu"
           >
             {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -111,10 +86,10 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Navigation Panel */}
+      {/* Mobile Panel */}
       {isOpen && (
-        <div className="md:hidden absolute top-full left-0 right-0 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-lg border-b border-slate-200/60 dark:border-zinc-800/60 shadow-lg py-4 px-6 animate-in slide-in-from-top-4 duration-200">
-          <nav className="flex flex-col gap-4">
+        <div className="md:hidden bg-white dark:bg-zinc-900 border-t border-slate-200 dark:border-zinc-800">
+          <nav className="max-w-6xl mx-auto px-4 py-3 flex flex-col">
             {navLinks.map((item) => {
               const active = isLinkActive(item);
               return (
@@ -122,10 +97,10 @@ export function Navbar() {
                   key={item.href}
                   href={item.href}
                   onClick={() => handleLinkClick(item.href)}
-                  className={`text-sm font-semibold py-2 px-3 rounded-xl transition-all ${
+                  className={`px-3 py-3 text-sm font-semibold border-l-2 transition-colors ${
                     active
-                      ? "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400"
-                      : "text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-900/50"
+                      ? "border-[#0b52a7] text-[#0b52a7] dark:text-blue-400 dark:border-blue-400 bg-blue-50 dark:bg-blue-950/20"
+                      : "border-transparent text-slate-600 dark:text-zinc-300 hover:text-[#0b52a7] dark:hover:text-blue-400"
                   }`}
                 >
                   {item.label}

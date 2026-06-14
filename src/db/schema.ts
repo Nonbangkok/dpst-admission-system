@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
 import {
+  boolean,
   numeric,
   pgEnum,
   pgTable,
@@ -213,16 +214,25 @@ export const loginAttempts = pgTable("login_attempts", {
   uniqueIndex("login_attempts_ip_address_unique").on(table.ipAddress),
 ]);
 
-// 9. News Posts Table
+// 9. News Type Enum
+export const newsTypeEnum = pgEnum("news_type", [
+  "กิจกรรม",
+  "การศึกษาต่อ",
+  "ผลงานนักเรียน",
+  "รับนักเรียน",
+  "อื่น ๆ",
+]);
+
+// 10. News Posts Table
 export const newsPosts = pgTable("news_posts", {
   id: serial("id").primaryKey(),
+  title: text("title").notNull().default(""),
+  newsType: newsTypeEnum("news_type").notNull().default("อื่น ๆ"),
+  isPinned: boolean("is_pinned").notNull().default(false),
+  publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
   content: text("content").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // 10. News Images Table (Supports multiple images per post)

@@ -2,7 +2,9 @@
 
 import { db } from "@/db";
 import { newsPosts, newsImages } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, ne } from "drizzle-orm";
+import { NEWS_TYPES } from "./constants";
+import type { NewsType } from "./constants";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { recordAuditLog } from "@/server/auth/security";
 import { revalidatePath } from "next/cache";
@@ -30,20 +32,20 @@ export interface NewsImage {
 
 export interface NewsPost {
   id: number;
+  title: string;
+  newsType: string;
+  isPinned: boolean;
+  publishedAt: Date;
   content: string;
   createdAt: Date;
   updatedAt: Date;
   images: NewsImage[];
 }
 
-/**
- * Fetches all news posts ordered by creation date descending,
- * with their associated images sorted by orderIndex.
- */
 export async function getNewsPosts() {
   try {
     const posts = await db.query.newsPosts.findMany({
-      orderBy: [desc(newsPosts.createdAt)],
+      orderBy: [desc(newsPosts.publishedAt)],
       with: {
         images: {
           orderBy: (newsImages, { asc }) => [asc(newsImages.orderIndex)],
@@ -57,73 +59,91 @@ export async function getNewsPosts() {
   }
 }
 
-/**
- * Creates a new news post with optional multiple images inside a SQL transaction.
- */
-export async function createNewsPost(content: string, images: NewsPostImageInput[]) {
+export async function getNewsPostById(id: number) {
+  try {
+    const post = await db.query.newsPosts.findFirst({
+      where: eq(newsPosts.id, id),
+      with: {
+        images: {
+          orderBy: (newsImages, { asc }) => [asc(newsImages.orderIndex)],
+        },
+      },
+    });
+    return { success: true, post: post ?? null };
+  } catch (error) {
+    console.error("Error fetching news post:", error);
+    return { success: false, post: null, error: "ไม่สามารถดึงข้อมูลข่าวสารได้" };
+  }
+}
+
+export async function createNewsPost(
+  title: string,
+  newsType: string,
+  publishedAt: string,
+  content: string,
+  images: NewsPostImageInput[]
+) {
   const session = await getAdminSession();
   if (!session || session.role !== "admin") {
     throw new Error("Unauthorized access. Admin privileges required.");
   }
 
-  if (!content.trim()) {
-    return { success: false, error: "กรุณากรอกข้อความข่าวสาร" };
-  }
+  if (!title.trim()) return { success: false, error: "กรุณากรอกหัวเรื่องข่าวสาร" };
+  if (!content.trim()) return { success: false, error: "กรุณากรอกข้อความข่าวสาร" };
 
   try {
     const result = await db.transaction(async (tx) => {
-      // 1. Insert the news post
       const [insertedPost] = await tx
         .insert(newsPosts)
         .values({
+          title: title.trim(),
+          newsType: newsType as (typeof NEWS_TYPES)[number],
+          publishedAt: new Date(publishedAt),
           content: content.trim(),
           createdAt: new Date(),
           updatedAt: new Date(),
         })
         .returning();
 
-      // 2. Insert the associated images if any
       if (images && images.length > 0) {
-        const imageValues = images.map((img, idx) => ({
-          postId: insertedPost.id,
-          originalName: img.originalName,
-          storedName: img.storedName,
-          mimeType: img.mimeType,
-          fileSize: img.fileSize,
-          orderIndex: idx,
-          createdAt: new Date(),
-        }));
-
-        await tx.insert(newsImages).values(imageValues);
+        await tx.insert(newsImages).values(
+          images.map((img, idx) => ({
+            postId: insertedPost.id,
+            originalName: img.originalName,
+            storedName: img.storedName,
+            mimeType: img.mimeType,
+            fileSize: img.fileSize,
+            orderIndex: idx,
+            createdAt: new Date(),
+          }))
+        );
       }
 
       return insertedPost;
     });
 
-    // 3. Record Audit Log
     await recordAuditLog(
       "CREATE_NEWS_POST",
-      `สร้างโพสต์ข่าวสารประชาสัมพันธ์สำเร็จ (ID: ${result.id}) มีรูปภาพทั้งหมด ${images.length} รูป`
+      `สร้างโพสต์ข่าวสาร (ID: ${result.id}) ประเภท: ${newsType}`
     );
 
-    // 4. Revalidate paths
     revalidatePath("/");
+    revalidatePath("/news");
     revalidatePath("/admin/news");
 
     return { success: true, post: result };
   } catch (error) {
     console.error("Error creating news post:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการเผยแพร่ข่าวสาร";
-    return { success: false, error: errorMsg };
+    return { success: false, error: error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการเผยแพร่ข่าวสาร" };
   }
 }
 
-/**
- * Updates an existing news post's content and its images inside a SQL transaction.
- * Deletes any old images from disk that are no longer part of the updated post.
- */
 export async function updateNewsPost(
   postId: number,
+  title: string,
+  newsType: string,
+  publishedAt: string,
+  isPinned: boolean,
   content: string,
   updatedImages: NewsPostImageInput[]
 ) {
@@ -132,89 +152,82 @@ export async function updateNewsPost(
     throw new Error("Unauthorized access. Admin privileges required.");
   }
 
-  if (!content.trim()) {
-    return { success: false, error: "กรุณากรอกข้อความข่าวสาร" };
-  }
+  if (!title.trim()) return { success: false, error: "กรุณากรอกหัวเรื่องข่าวสาร" };
+  if (!content.trim()) return { success: false, error: "กรุณากรอกข้อความข่าวสาร" };
 
   try {
-    // Fetch current images associated with this post to figure out what to delete from disk
     const currentImages = await db.query.newsImages.findMany({
       where: eq(newsImages.postId, postId),
     });
 
-    // Determine files to delete from disk
-    // If an image in DB is NOT present in the updated list of images, we delete its file
     const updatedStoredNames = new Set(updatedImages.map((img) => img.storedName));
-    const imagesToDeleteFromDisk = currentImages.filter(
-      (img) => !updatedStoredNames.has(img.storedName)
-    );
+    const imagesToDelete = currentImages.filter((img) => !updatedStoredNames.has(img.storedName));
 
     const baseUploadDir = path.isAbsolute(env.UPLOAD_ROOT)
       ? env.UPLOAD_ROOT
       : path.join(process.cwd(), env.UPLOAD_ROOT);
 
-    // Run DB changes in a transaction
     await db.transaction(async (tx) => {
-      // 1. Update the post content and updatedAt
+      // If pinning this post, unpin all others first
+      if (isPinned) {
+        await tx
+          .update(newsPosts)
+          .set({ isPinned: false })
+          .where(and(eq(newsPosts.isPinned, true), ne(newsPosts.id, postId)));
+      }
+
       await tx
         .update(newsPosts)
         .set({
+          title: title.trim(),
+          newsType: newsType as (typeof NEWS_TYPES)[number],
+          publishedAt: new Date(publishedAt),
+          isPinned,
           content: content.trim(),
           updatedAt: new Date(),
         })
         .where(eq(newsPosts.id, postId));
 
-      // 2. Delete all existing images for this post from DB
       await tx.delete(newsImages).where(eq(newsImages.postId, postId));
 
-      // 3. Re-insert the updated list of images (with correct orderIndex)
-      if (updatedImages && updatedImages.length > 0) {
-        const imageValues = updatedImages.map((img, idx) => ({
-          postId,
-          originalName: img.originalName,
-          storedName: img.storedName,
-          mimeType: img.mimeType,
-          fileSize: img.fileSize,
-          orderIndex: idx,
-          createdAt: new Date(),
-        }));
-
-        await tx.insert(newsImages).values(imageValues);
+      if (updatedImages.length > 0) {
+        await tx.insert(newsImages).values(
+          updatedImages.map((img, idx) => ({
+            postId,
+            originalName: img.originalName,
+            storedName: img.storedName,
+            mimeType: img.mimeType,
+            fileSize: img.fileSize,
+            orderIndex: idx,
+            createdAt: new Date(),
+          }))
+        );
       }
     });
 
-    // 4. Safely delete the unneeded physical image files from disk
-    for (const img of imagesToDeleteFromDisk) {
+    for (const img of imagesToDelete) {
       const filePath = path.join(baseUploadDir, "public-news", img.storedName);
       try {
         await fs.unlink(filePath);
       } catch (err) {
-        // File may be missing or already deleted, ignore error
-        console.warn(`Could not delete file from disk: ${filePath}`, err);
+        console.warn(`Could not delete file: ${filePath}`, err);
       }
     }
 
-    // 5. Record Audit Log
-    await recordAuditLog(
-      "UPDATE_NEWS_POST",
-      `แก้ไขข่าวสารประชาสัมพันธ์สำเร็จ (ID: ${postId})`
-    );
+    await recordAuditLog("UPDATE_NEWS_POST", `แก้ไขข่าวสาร (ID: ${postId})`);
 
-    // 6. Revalidate paths
     revalidatePath("/");
+    revalidatePath("/news");
+    revalidatePath(`/news/${postId}`);
     revalidatePath("/admin/news");
 
     return { success: true };
   } catch (error) {
     console.error("Error updating news post:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการแก้ไขข่าวสาร";
-    return { success: false, error: errorMsg };
+    return { success: false, error: error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการแก้ไขข่าวสาร" };
   }
 }
 
-/**
- * Deletes a news post and all its images from the database and physically from the disk.
- */
 export async function deleteNewsPost(postId: number) {
   const session = await getAdminSession();
   if (!session || session.role !== "admin") {
@@ -222,7 +235,6 @@ export async function deleteNewsPost(postId: number) {
   }
 
   try {
-    // 1. Fetch images to delete their files from the disk
     const associatedImages = await db.query.newsImages.findMany({
       where: eq(newsImages.postId, postId),
     });
@@ -231,34 +243,29 @@ export async function deleteNewsPost(postId: number) {
       ? env.UPLOAD_ROOT
       : path.join(process.cwd(), env.UPLOAD_ROOT);
 
-    // 2. Perform DB deletion (cascades database news_images rows)
     await db.delete(newsPosts).where(eq(newsPosts.id, postId));
 
-    // 3. Physically delete files from public-news folder
     for (const img of associatedImages) {
       const filePath = path.join(baseUploadDir, "public-news", img.storedName);
       try {
         await fs.unlink(filePath);
       } catch (err) {
-        // File may be missing or already deleted, ignore error
-        console.warn(`Could not delete file from disk: ${filePath}`, err);
+        console.warn(`Could not delete file: ${filePath}`, err);
       }
     }
 
-    // 4. Record Audit Log
     await recordAuditLog(
       "DELETE_NEWS_POST",
-      `ลบโพสต์ข่าวสารประชาสัมพันธ์สำเร็จ (ID: ${postId}) และรูปภาพจำนวน ${associatedImages.length} รูป`
+      `ลบข่าวสาร (ID: ${postId}) และรูปภาพ ${associatedImages.length} รูป`
     );
 
-    // 5. Revalidate paths
     revalidatePath("/");
+    revalidatePath("/news");
     revalidatePath("/admin/news");
 
     return { success: true };
   } catch (error) {
     console.error("Error deleting news post:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการลบข่าวสาร";
-    return { success: false, error: errorMsg };
+    return { success: false, error: error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการลบข่าวสาร" };
   }
 }

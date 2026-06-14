@@ -50,6 +50,20 @@
       "when": 1780573487136,
       "tag": "0006_grey_mojo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1781431040087,
+      "tag": "0007_yielding_snowbird",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1781434102728,
+      "tag": "0008_lame_echo",
+      "breakpoints": true
     }
   ]
 }

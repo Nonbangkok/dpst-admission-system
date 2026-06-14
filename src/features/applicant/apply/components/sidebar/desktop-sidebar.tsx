@@ -58,21 +58,21 @@ export function DesktopSidebar() {
                 type="button"
                 onClick={() => goToStep(s.id)}
                 className={cn(
-                  "w-full text-left relative flex items-center gap-3 py-3 px-2 rounded-xl transition-all duration-200 focus:outline-none",
+                  "w-full text-left relative flex items-center gap-3 py-3 px-2 transition-all duration-200 focus:outline-none",
                   isCurrent
-                    ? "bg-blue-50/80 dark:bg-blue-950/20"
-                    : "hover:bg-slate-50 dark:hover:bg-zinc-800/30"
+                    ? "bg-[#0b52a7]/8 dark:bg-blue-950/20 border-l-2 border-[#0b52a7]"
+                    : "hover:bg-slate-50 dark:hover:bg-zinc-800/30 border-l-2 border-transparent"
                 )}
               >
                 <div
                   className={cn(
-                    "relative z-10 h-11 w-11 rounded-xl flex items-center justify-center border-2 transition-all duration-300 shrink-0",
+                    "relative z-10 h-11 w-11 flex items-center justify-center border-2 transition-all duration-300 shrink-0",
                     isCurrent
-                      ? "bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-600/25"
+                      ? "bg-[#0b52a7] border-[#0b52a7] text-white"
                       : isVisited
                         ? isValid
-                          ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400"
-                          : "bg-rose-50 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 shadow-sm"
+                          ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400"
+                          : "bg-rose-50 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400"
                         : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-400 dark:text-zinc-500"
                   )}
                 >
@@ -90,7 +90,7 @@ export function DesktopSidebar() {
                     className={cn(
                       "text-xs font-bold transition-colors",
                       isCurrent
-                        ? "text-blue-700 dark:text-blue-400"
+                        ? "text-[#0b52a7] dark:text-blue-400"
                         : isVisited
                           ? isValid
                             ? "text-emerald-600 dark:text-emerald-400"

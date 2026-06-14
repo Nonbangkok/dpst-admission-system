@@ -116,7 +116,7 @@ export function LoginView() {
 
   return (
     <div className={layoutStyles.loginPage}>
-      <Card className={cn(formStyles.loginCard, "gap-0 py-8 relative overflow-hidden max-w-lg w-full mx-4 shadow-xl border-slate-100 dark:border-zinc-800")}>
+      <Card className={cn(formStyles.loginCard, "gap-0 py-8 relative overflow-hidden max-w-lg w-full mx-4 shadow-xl border-slate-200 dark:border-zinc-700 rounded-none")}>
         <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full pointer-events-none" />
 
         <CardContent className="flex flex-col items-center mb-6 text-center space-y-3 pt-0">
@@ -322,7 +322,7 @@ export function LoginView() {
                 (!["verify_pin", "set_new_password"].includes(authMode) && !isValidNationalId) ||
                 (["register", "set_new_password", "legacy"].includes(authMode) && passwordInput !== confirmPasswordInput)
               }
-              className="w-full py-3.5 h-auto font-bold rounded-xl gap-2 mt-4 transition-all"
+              className="w-full py-3.5 h-auto font-bold rounded-none gap-2 mt-4 transition-all bg-[#0b52a7] hover:bg-[#08407f]"
             >
               {loading ? (
                 <Loader2 className="h-5 w-5 animate-spin" />

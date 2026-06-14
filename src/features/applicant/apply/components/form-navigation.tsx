@@ -22,7 +22,7 @@ export function FormNavigation() {
           variant="outline"
           onClick={prevStep}
           disabled={loading || submitting}
-          className="gap-1.5 py-3 px-6 h-auto text-xs sm:text-sm font-bold rounded-xl"
+          className="gap-1.5 py-3 px-6 h-auto text-xs sm:text-sm font-bold rounded-none"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>ขั้นตอนก่อนหน้า</span>
@@ -36,7 +36,7 @@ export function FormNavigation() {
           type="button"
           onClick={nextStep}
           disabled={loading || submitting}
-          className="gap-1.5 py-3 px-6 h-auto text-xs sm:text-sm font-bold rounded-xl"
+          className="gap-1.5 py-3 px-6 h-auto text-xs sm:text-sm font-bold rounded-none"
         >
           <span>ขั้นตอนถัดไป</span>
           <ArrowRight className="h-4 w-4" />
