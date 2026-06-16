@@ -12,6 +12,7 @@ import {
   incrementFailedAttempts,
   resetFailedAttempts,
   recordAuditLog,
+  safeStrEqual,
 } from "@/server/auth/security";
 
 /**
@@ -36,8 +37,11 @@ export async function adminLoginAction(prevState: unknown, formData: FormData) {
     return { success: false, error: errorMsg };
   }
 
-  // Strict comparison against secure environment variables
-  if (username !== env.ADMIN_USERNAME || password !== env.ADMIN_PASSWORD) {
+  // Constant-time comparison against secure environment variables.
+  // Both checks always run (no short-circuit) to avoid leaking which field was wrong.
+  const validUsername = safeStrEqual(username, env.ADMIN_USERNAME);
+  const validPassword = safeStrEqual(password, env.ADMIN_PASSWORD);
+  if (!validUsername || !validPassword) {
     const { attempts, blockedUntil } = await incrementFailedAttempts(ipAddress);
     await recordAuditLog(
       "LOGIN_FAILED",

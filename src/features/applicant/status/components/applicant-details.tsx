@@ -1,6 +1,5 @@
 import { User, MapPin, FileText } from "lucide-react";
 import { ATTACHMENT_LABELS } from "../constants";
-import statusStyles from "@/styles/status.module.css";
 
 type ApplicantDetailsProps = {
   application: Record<string, unknown>;
@@ -17,8 +16,8 @@ export function ApplicantDetails({ application }: ApplicantDetailsProps) {
   ];
 
   return (
-    <div className={statusStyles.detailsCard}>
-      <div className="flex justify-between items-center border-b pb-4">
+    <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 border-l-4 border-l-[#0b52a7] p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="flex justify-between items-center border-b border-slate-100 dark:border-zinc-800 pb-4">
         <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider">
           รายละเอียดข้อมูลผู้สมัคร
         </h3>
@@ -54,9 +53,12 @@ export function ApplicantDetails({ application }: ApplicantDetailsProps) {
         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-4">
           สรุปเกรดเฉลี่ยรายวิชาพื้นฐานสะสม 5 เทอม
         </span>
-        <div className={statusStyles.gpaGrid}>
+        <div className="grid grid-cols-4 gap-3 text-center">
           {gpaItems.map((g) => (
-            <div key={g.label} className={statusStyles.gpaCell}>
+            <div
+              key={g.label}
+              className="bg-slate-50 dark:bg-zinc-800/45 border border-slate-200 dark:border-zinc-700 p-3.5"
+            >
               <span className="text-[9px] font-bold text-slate-400 dark:text-zinc-500 block mb-1">
                 {g.label}
               </span>
@@ -74,9 +76,12 @@ export function ApplicantDetails({ application }: ApplicantDetailsProps) {
         </span>
         <div className="space-y-2">
           {attachments.map((attach) => (
-            <div key={String(attach.id)} className={statusStyles.attachmentRow}>
+            <div
+              key={String(attach.id)}
+              className="flex items-center justify-between p-3 bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-700 text-xs"
+            >
               <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <FileText className="h-4 w-4 text-[#0b52a7] dark:text-blue-400 shrink-0" />
                 <span className="font-bold text-slate-700 dark:text-zinc-300">
                   {ATTACHMENT_LABELS[String(attach.documentType)] ||
                     String(attach.documentType)}

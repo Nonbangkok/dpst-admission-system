@@ -376,7 +376,7 @@ describe("Applicant Actions", () => {
       const mockApp = {
         id: 1,
         nationalId: "1200100412340",
-        resetPin: "123456",
+        resetPin: hashPassword("123456"), // PINs are stored hashed
         resetPinExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
       };
       vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
@@ -402,7 +402,7 @@ describe("Applicant Actions", () => {
       const mockApp = {
         id: 1,
         nationalId: "1200100412340",
-        resetPin: "123456",
+        resetPin: hashPassword("123456"), // PINs are stored hashed
         resetPinExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
       };
       vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);

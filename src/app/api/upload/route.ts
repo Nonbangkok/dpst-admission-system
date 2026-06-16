@@ -7,6 +7,7 @@ import fs from "fs/promises";
 import path from "path";
 import { env } from "@/server/env";
 import { randomUUID } from "crypto";
+import { isAllowedFileContent } from "@/server/files/validate-upload";
 
 const validDocumentTypes = ["photo", "transcript", "id_card"] as const;
 type DocumentType = (typeof validDocumentTypes)[number];
@@ -47,6 +48,13 @@ export async function POST(request: Request) {
     const allowedMimeTypes = ["image/png", "image/jpeg", "image/jpg", "application/pdf"];
     if (!allowedMimeTypes.includes(file.type)) {
       return NextResponse.json({ error: "รองรับเฉพาะไฟล์รูปภาพ (PNG, JPG, JPEG) และ PDF เท่านั้น" }, { status: 400 });
+    }
+
+    // Verify the real content type from magic bytes (Content-Type is spoofable).
+    // Done before any DB mutation so a bad file can't delete an existing attachment.
+    const buffer = Buffer.from(await file.arrayBuffer());
+    if (!isAllowedFileContent(buffer, ["image/png", "image/jpeg", "application/pdf"])) {
+      return NextResponse.json({ error: "เนื้อหาไฟล์ไม่ตรงกับชนิดที่อนุญาต (PNG, JPG, PDF)" }, { status: 400 });
     }
 
     // Fetch the applicant record matching session, or create a draft if new
@@ -124,13 +132,19 @@ export async function POST(request: Request) {
       }
     }
 
-    // Generate secure random UUID name to comply with PDPA
-    const originalExt = path.extname(file.name) || (file.type === "application/pdf" ? ".pdf" : ".jpg");
+    // Generate secure random UUID name (PDPA). Extension is derived from the
+    // validated MIME type, never from the client-supplied filename.
+    const MIME_TO_EXT: Record<string, string> = {
+      "image/png": ".png",
+      "image/jpeg": ".jpg",
+      "image/jpg": ".jpg",
+      "application/pdf": ".pdf",
+    };
+    const originalExt = MIME_TO_EXT[file.type] ?? ".bin";
     const storedName = `${randomUUID()}${originalExt}`;
     const filePath = path.join(uploadDir, storedName);
 
     // Stream and write buffer to local file system
-    const buffer = Buffer.from(await file.arrayBuffer());
     await fs.writeFile(filePath, buffer);
 
     // Save metadata record into database

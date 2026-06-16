@@ -46,7 +46,7 @@ export const applications = pgTable(
     lastName: text("last_name").notNull(),
     announcementOrder: integer("announcement_order"), // ลำดับประกาศผลสอบรอบแรก
     passwordHash: text("password_hash"),
-    resetPin: varchar("reset_pin", { length: 6 }),
+    resetPin: text("reset_pin"), // stores a PBKDF2 hash of the 6-digit reset PIN
     resetPinExpiresAt: timestamp("reset_pin_expires_at", { withTimezone: true }),
     
     // ข้อมูลติดต่อ

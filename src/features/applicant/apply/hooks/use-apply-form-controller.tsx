@@ -64,7 +64,7 @@ import type {
   ClientGpas,
   UploadSlotKey,
 } from "../types";
-import formStyles from "@/styles/form.module.css";
+import { formStyles } from "../form-ui";
 
 export function useApplyFormController() {
   const router = useRouter();

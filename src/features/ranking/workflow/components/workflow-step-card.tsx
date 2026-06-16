@@ -27,15 +27,15 @@ export function WorkflowStepCard({
   return (
     <GlassCard
       className={cn(
-        "flex flex-col justify-between gap-6 rounded-3xl border p-6",
+        "flex flex-col justify-between gap-6 border-l-4 p-6",
         complete
-          ? "border-emerald-300/50 bg-emerald-100/[0.03]"
-          : "border-slate-200/70 bg-white/80 dark:border-zinc-800 dark:bg-zinc-900/70",
+          ? "border-l-emerald-500"
+          : "border-l-[#0b52a7]",
       )}
     >
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-4">
-          <span className="rounded-full bg-slate-100 px-2 py-1 font-mono text-[10px] font-extrabold uppercase text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
+          <span className="bg-slate-100 px-2 py-1 font-mono text-[10px] font-extrabold uppercase text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
             {step}
           </span>
           {complete ? (

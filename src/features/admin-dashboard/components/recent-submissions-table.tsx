@@ -17,7 +17,7 @@ interface RecentSubmissionsTableProps {
 
 export function RecentSubmissionsTable({ latestSubmissions }: RecentSubmissionsTableProps) {
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800 rounded-3xl p-6 md:p-8 shadow-sm space-y-5">
+    <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 border-l-4 border-l-[#0b52a7] p-6 md:p-8 shadow-sm space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -29,7 +29,7 @@ export function RecentSubmissionsTable({ latestSubmissions }: RecentSubmissionsT
         </div>
         <Link
           href="/admin/review"
-          className="text-xs font-extrabold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors shrink-0"
+          className="text-xs font-extrabold text-[#0b52a7] hover:text-[#08407f] dark:text-blue-400 dark:hover:text-blue-300 transition-colors shrink-0"
         >
           ดูคิวผู้สมัครทั้งหมด &rarr;
         </Link>
@@ -60,11 +60,11 @@ export function RecentSubmissionsTable({ latestSubmissions }: RecentSubmissionsT
                   <td className="py-3.5 px-4 font-semibold text-slate-600 dark:text-zinc-400 font-mono">
                     {app.nationalId}
                   </td>
-                  <td className="py-3.5 px-4 text-center font-black text-indigo-600 dark:text-indigo-400">
+                  <td className="py-3.5 px-4 text-center font-black text-[#0b52a7] dark:text-blue-400">
                     {app.gpax ? Number(app.gpax).toFixed(2) : "-"}
                   </td>
                   <td className="py-3.5 px-4 text-center">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 text-xs font-bold rounded-full border border-amber-100 dark:border-amber-900/30">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 text-xs font-bold border border-amber-100 dark:border-amber-900/30">
                       <span className="w-1.5 h-1.5 bg-amber-500 rounded-full shrink-0" />
                       รอดำเนินการ
                     </span>
@@ -83,7 +83,7 @@ export function RecentSubmissionsTable({ latestSubmissions }: RecentSubmissionsT
                   <td className="py-3.5 px-4 text-center">
                     <Link
                       href={`/admin/review/${app.id}`}
-                      className="inline-flex items-center justify-center px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:hover:bg-indigo-950/55 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-xl transition-all duration-200 hover:scale-[1.02]"
+                      className="inline-flex items-center justify-center px-3 py-1.5 bg-[#0b52a7]/10 hover:bg-[#0b52a7]/20 dark:bg-blue-950/30 dark:hover:bg-blue-950/55 text-[#0b52a7] dark:text-blue-400 text-xs font-bold transition-all duration-200"
                     >
                       เปิด Canvas ตรวจทาน
                     </Link>
@@ -93,7 +93,7 @@ export function RecentSubmissionsTable({ latestSubmissions }: RecentSubmissionsT
             </tbody>
           </table>
         ) : (
-          <div className="text-center py-10 border border-dashed border-slate-200 dark:border-zinc-800 rounded-2xl bg-slate-50/50 dark:bg-zinc-950/20">
+          <div className="text-center py-10 border border-dashed border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/20">
             <p className="text-sm font-semibold text-slate-500 dark:text-zinc-500">
               ไม่มีใบสมัครที่ส่งเข้ามาใหม่ในขณะนี้
             </p>

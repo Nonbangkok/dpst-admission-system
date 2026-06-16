@@ -13,7 +13,7 @@ export function WorkflowAlertBanner({ kind, message }: WorkflowAlertBannerProps)
   return (
     <Alert
       className={cn(
-        "rounded-2xl border text-xs shadow-sm",
+        "rounded-none border text-xs shadow-sm",
         isSuccess
           ? "border-emerald-200/70 bg-emerald-50/80 text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/25 dark:text-emerald-300"
           : "border-rose-200/70 bg-rose-50/80 text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/25 dark:text-rose-300",

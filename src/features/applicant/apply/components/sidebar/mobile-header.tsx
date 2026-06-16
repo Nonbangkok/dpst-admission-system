@@ -3,7 +3,7 @@
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useApplyForm } from "../../apply-form-context";
-import layoutStyles from "@/styles/apply-layout.module.css";
+import { layoutStyles } from "../../form-ui";
 
 export function MobileHeader() {
   const { nationalIdInput, handleLogout } = useApplyForm();

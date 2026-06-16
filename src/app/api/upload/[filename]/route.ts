@@ -77,10 +77,21 @@ export async function GET(
   }
 
   // Read the file securely from disk
-  const uploadDir = path.isAbsolute(env.UPLOAD_ROOT)
-    ? env.UPLOAD_ROOT
-    : path.join(/*turbopackIgnore: true*/ process.cwd(), env.UPLOAD_ROOT);
-  const filePath = path.join(uploadDir, filename);
+  const uploadDir = path.resolve(
+    path.isAbsolute(env.UPLOAD_ROOT)
+      ? env.UPLOAD_ROOT
+      : path.join(/*turbopackIgnore: true*/ process.cwd(), env.UPLOAD_ROOT)
+  );
+  const filePath = path.resolve(uploadDir, filename);
+
+  // Defense-in-depth: ensure the resolved path stays inside the upload directory
+  // (the DB lookup above already constrains `filename` to a known storedName).
+  if (filePath !== uploadDir && !filePath.startsWith(uploadDir + path.sep)) {
+    return new Response(
+      JSON.stringify({ error: "ชื่อไฟล์ไม่ถูกต้อง" }),
+      { status: 400, headers: { "Content-Type": "application/json" } }
+    );
+  }
 
   try {
     const fileBuffer = await fs.readFile(filePath);

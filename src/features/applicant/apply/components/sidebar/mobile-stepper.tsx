@@ -4,7 +4,7 @@ import React from "react";
 import { Check } from "lucide-react";
 import { APPLY_STEPS } from "../../constants";
 import { useApplyForm } from "../../apply-form-context";
-import layoutStyles from "@/styles/apply-layout.module.css";
+import { layoutStyles } from "../../form-ui";
 import { cn } from "@/lib/utils";
 
 export function MobileStepper() {
@@ -33,9 +33,9 @@ export function MobileStepper() {
               >
                 <div
                   className={cn(
-                    "h-9 w-9 rounded-xl flex items-center justify-center border-2 transition-all duration-300",
+                    "h-9 w-9 flex items-center justify-center border-2 transition-all duration-300",
                     isCurrent
-                      ? "bg-blue-600 border-blue-600 text-white scale-110 shadow-md shadow-blue-600/25"
+                      ? "bg-[#0b52a7] border-[#0b52a7] text-white scale-110 shadow-md shadow-[#0b52a7]/25"
                       : isVisited
                         ? isValid
                           ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400"
@@ -53,7 +53,7 @@ export function MobileStepper() {
                   className={cn(
                     "mt-1 text-[8px] font-bold transition-colors text-center leading-tight",
                     isCurrent
-                      ? "text-blue-600 dark:text-blue-400 font-extrabold"
+                      ? "text-[#0b52a7] dark:text-blue-400 font-extrabold"
                       : isVisited
                         ? isValid
                           ? "text-emerald-600 dark:text-emerald-400"
@@ -67,8 +67,8 @@ export function MobileStepper() {
               {idx < 5 && (
                 <div
                   className={cn(
-                    "flex-1 h-[2px] mt-[-14px] rounded-full transition-colors",
-                    step > s.id ? "bg-blue-500" : "bg-slate-200 dark:bg-zinc-800"
+                    "flex-1 h-[2px] mt-[-14px] transition-colors",
+                    step > s.id ? "bg-[#0b52a7]" : "bg-slate-200 dark:bg-zinc-800"
                   )}
                 />
               )}

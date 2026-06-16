@@ -54,7 +54,7 @@ export default function WorkflowClient({ settings: initialSettings, initialRanke
           <Button
             onClick={handleToggleRegistration}
             disabled={isPending}
-            className={settings.isRegistrationClosed ? "h-10 rounded-2xl bg-slate-100 text-slate-700 hover:bg-slate-200" : "h-10 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700"}
+            className={settings.isRegistrationClosed ? "h-10 rounded-none bg-slate-100 text-slate-700 hover:bg-slate-200" : "h-10 rounded-none bg-[#0b52a7] text-white hover:bg-[#08407f]"}
           >
             {isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -84,7 +84,7 @@ export default function WorkflowClient({ settings: initialSettings, initialRanke
           <Button
             onClick={handleRunRanking}
             disabled={isPending || !settings.isRegistrationClosed}
-            className="h-10 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500"
+            className="h-10 rounded-none bg-[#0b52a7] text-white hover:bg-[#08407f] disabled:bg-slate-200 disabled:text-slate-500"
           >
             {isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -114,7 +114,7 @@ export default function WorkflowClient({ settings: initialSettings, initialRanke
           <Button
             onClick={handleExportExcel}
             disabled={isPending || !settings.isRanked}
-            className="h-10 rounded-2xl bg-amber-500 text-white hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-500"
+            className="h-10 rounded-none bg-amber-500 text-white hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-500"
           >
             {isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -128,7 +128,7 @@ export default function WorkflowClient({ settings: initialSettings, initialRanke
         </WorkflowStepCard>
       </div>
 
-      <div className="flex items-start gap-4 rounded-3xl border border-amber-500/10 bg-amber-500/5 p-5 dark:bg-amber-500/[0.02]">
+      <div className="flex items-start gap-4 rounded-none border border-amber-500/10 bg-amber-500/5 p-5 dark:bg-amber-500/[0.02]">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
         <div className="space-y-1.5">
           <h4 className="text-xs font-bold text-amber-800 dark:text-amber-500">หมายเหตุสำคัญสำหรับการประมวลผลจัดอันดับ:</h4>
@@ -160,7 +160,7 @@ export default function WorkflowClient({ settings: initialSettings, initialRanke
           onClick={handleResetWorkflow}
           disabled={isPending}
           variant="outline"
-          className="h-9 rounded-xl text-xs font-extrabold"
+          className="h-9 rounded-none text-xs font-extrabold"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           รีเซ็ตเฟสระบบ
@@ -168,7 +168,7 @@ export default function WorkflowClient({ settings: initialSettings, initialRanke
       </div>
 
       {!settings.isRanked ? (
-        <div className="flex items-center gap-2 rounded-2xl border border-slate-200/70 bg-white/70 px-4 py-3 text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+        <div className="flex items-center gap-2 rounded-none border border-slate-200/70 bg-white/70 px-4 py-3 text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
           <Clock className="h-4 w-4 text-slate-400" />
           ผลการจัดอันดับจะแสดงในตารางทันทีหลังจากประมวลผลเสร็จสิ้น
         </div>

@@ -23,8 +23,10 @@ import {
   hashPassword,
   verifyPassword,
   generateNumericPin,
+  needsPasswordRehash,
 } from "@/server/auth/security";
 import { sendResetPinEmail } from "@/server/utils/email";
+import { checkInMemoryRateLimit } from "@/server/rate-limit";
 
 function parseDatabaseError(error: unknown, defaultMessage: string): string {
   if (error instanceof Error) {
@@ -216,6 +218,18 @@ export async function loginApplicant(nationalId: string, password?: string) {
   await resetFailedAttempts(ipAddress);
   await setSession({ nationalId });
 
+  // Opportunistically upgrade legacy / low-iteration password hashes.
+  if (existingApp.passwordHash && needsPasswordRehash(existingApp.passwordHash)) {
+    try {
+      await db
+        .update(applications)
+        .set({ passwordHash: hashPassword(password) })
+        .where(eq(applications.id, existingApp.id));
+    } catch {
+      // Non-fatal: login still succeeds even if the rehash write fails.
+    }
+  }
+
   const isLocked = ["ranked", "exported"].includes(existingApp.status);
   return {
     success: true,
@@ -379,6 +393,17 @@ export async function requestPasswordResetPin(nationalId: string, email: string)
     };
   }
 
+  // Throttle: an IP already blocked for abusive attempts cannot keep requesting PINs.
+  const ipAddress = await getClientIp();
+  try {
+    await checkRateLimit(ipAddress);
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "คุณส่งคำขอบ่อยเกินไป กรุณาลองใหม่ภายหลัง",
+    };
+  }
+
   const app = await db.query.applications.findFirst({
     where: eq(applications.nationalId, nationalId),
   });
@@ -403,7 +428,7 @@ export async function requestPasswordResetPin(nationalId: string, email: string)
   await db
     .update(applications)
     .set({
-      resetPin: pin,
+      resetPin: hashPassword(pin), // store a hash; the plaintext PIN is only emailed
       resetPinExpiresAt: expiresAt,
       updatedAt: new Date(),
     })
@@ -436,11 +461,23 @@ export async function verifyResetPin(input: {
     };
   }
 
+  // Brute-force protection: block the IP after repeated wrong PIN attempts.
+  const ipAddress = await getClientIp();
+  try {
+    await checkRateLimit(ipAddress);
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "พยายามกรอกรหัส PIN ผิดบ่อยเกินไป กรุณาลองใหม่ภายหลัง",
+    };
+  }
+
   const app = await db.query.applications.findFirst({
     where: eq(applications.nationalId, input.nationalId),
   });
 
   if (!app || !app.resetPin || !app.resetPinExpiresAt) {
+    await incrementFailedAttempts(ipAddress);
     return {
       success: false,
       error: "รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่",
@@ -455,13 +492,15 @@ export async function verifyResetPin(input: {
     };
   }
 
-  if (app.resetPin !== input.pin) {
+  if (!verifyPassword(input.pin, app.resetPin)) {
+    await incrementFailedAttempts(ipAddress);
     return {
       success: false,
       error: "รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง",
     };
   }
 
+  await resetFailedAttempts(ipAddress);
   return {
     success: true,
   };
@@ -489,11 +528,23 @@ export async function resetPasswordWithPin(input: {
     };
   }
 
+  // Brute-force protection: block the IP after repeated wrong PIN attempts.
+  const ipAddress = await getClientIp();
+  try {
+    await checkRateLimit(ipAddress);
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "พยายามกรอกรหัส PIN ผิดบ่อยเกินไป กรุณาลองใหม่ภายหลัง",
+    };
+  }
+
   const app = await db.query.applications.findFirst({
     where: eq(applications.nationalId, input.nationalId),
   });
 
   if (!app || !app.resetPin || !app.resetPinExpiresAt) {
+    await incrementFailedAttempts(ipAddress);
     return {
       success: false,
       error: "รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่",
@@ -508,13 +559,15 @@ export async function resetPasswordWithPin(input: {
     };
   }
 
-  if (app.resetPin !== input.pin) {
+  if (!verifyPassword(input.pin, app.resetPin)) {
+    await incrementFailedAttempts(ipAddress);
     return {
       success: false,
       error: "รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง",
     };
   }
 
+  await resetFailedAttempts(ipAddress);
   const hashedPassword = hashPassword(input.password);
 
   await db
@@ -954,6 +1007,16 @@ export async function getApplicationStatus(nationalId: string) {
     return {
       success: false,
       error: "เลขประจำตัวประชาชนไม่ถูกต้องตามรูปแบบของกระทรวงมหาดไทย",
+    };
+  }
+
+  // Public, unauthenticated lookup returns PII — throttle per IP to deter
+  // bulk scraping of the applicant database (lenient enough for real users).
+  const ipAddress = await getClientIp();
+  if (!checkInMemoryRateLimit(`status:${ipAddress}`, 30, 5 * 60 * 1000)) {
+    return {
+      success: false,
+      error: "มีการตรวจสอบสถานะบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
     };
   }
 

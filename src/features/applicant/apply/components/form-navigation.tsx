@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useApplyForm } from "../apply-form-context";
-import formStyles from "@/styles/form.module.css";
+import { formStyles } from "../form-ui";
 
 export function FormNavigation() {
   const {

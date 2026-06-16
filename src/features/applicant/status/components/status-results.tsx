@@ -5,7 +5,6 @@ import { StatusBanner } from "./status-banner";
 import { StatusTimeline } from "./status-timeline";
 import { RejectionAction } from "./rejection-action";
 import { ApplicantDetails } from "./applicant-details";
-import statusStyles from "@/styles/status.module.css";
 
 export function StatusResults() {
   const { searched, loading, application } = useStatusSearch();
@@ -15,7 +14,7 @@ export function StatusResults() {
   const status = String(application.status);
 
   return (
-    <div className={statusStyles.results}>
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <StatusBanner status={status} />
       <StatusTimeline status={status} application={application} />
       {status === "rejected" && (

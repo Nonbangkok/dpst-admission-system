@@ -13,7 +13,7 @@ export function PreviewModal() {
       onClick={() => setPreviewModal(null)}
     >
       <div
-        className="relative bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-slate-200/60 dark:border-zinc-800 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+        className="relative bg-white dark:bg-zinc-900 shadow-2xl border border-slate-200/60 dark:border-zinc-800 border-t-4 border-t-[#0b52a7] max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-zinc-800">
@@ -25,7 +25,7 @@ export function PreviewModal() {
             variant="ghost"
             size="icon"
             onClick={() => setPreviewModal(null)}
-            className="rounded-xl"
+            className="rounded-none"
           >
             <X className="h-5 w-5" />
           </Button>
@@ -35,7 +35,7 @@ export function PreviewModal() {
           {previewModal.mimeType === "application/pdf" ? (
             <iframe
               src={previewModal.url}
-              className="w-full h-[75vh] rounded-xl border border-slate-200 dark:border-zinc-700"
+              className="w-full h-[75vh] border border-slate-200 dark:border-zinc-700"
               title={previewModal.label}
             />
           ) : (
@@ -45,7 +45,7 @@ export function PreviewModal() {
               width={800}
               height={600}
               unoptimized
-              className="max-w-full max-h-[75vh] object-contain rounded-xl shadow-lg"
+              className="max-w-full max-h-[75vh] object-contain shadow-lg"
             />
           )}
         </div>

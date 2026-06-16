@@ -2,7 +2,7 @@
 
 import { SEMESTER_NAMES } from "../../constants";
 import { useApplyForm } from "../../apply-form-context";
-import formStyles from "@/styles/form.module.css";
+import { formStyles } from "../../form-ui";
 import { SemesterGradeCard } from "./grades/semester-grade-card";
 import { GpaSummaryPanel } from "./grades/gpa-summary-panel";
 

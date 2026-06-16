@@ -15,7 +15,7 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
   }
 
   return (
-    <div className="h-screen bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-100 flex flex-col md:flex-row font-sans overflow-hidden">
+    <div className="h-screen bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-100 flex flex-col md:flex-row font-prompt overflow-hidden">
       {/* Interactive premium sidebar and header */}
       <AdminSidebar username={session.username} />
 

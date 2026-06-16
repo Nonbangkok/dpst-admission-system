@@ -16,11 +16,11 @@ export function GradeEditorTable({
   const getSubjectStyle = (group: string) => {
     switch (group) {
       case "math":
-        return "bg-indigo-50/70 border-indigo-200/50 dark:bg-indigo-950/20 dark:border-indigo-900/30 text-indigo-900 dark:text-indigo-200";
+        return "bg-[#0b52a7]/5 border-[#0b52a7]/20 dark:bg-blue-950/20 dark:border-blue-900/30 text-[#0b52a7] dark:text-blue-200";
       case "science":
-        return "bg-purple-50/70 border-purple-200/50 dark:bg-purple-950/20 dark:border-purple-900/30 text-purple-900 dark:text-purple-200";
+        return "bg-slate-50 border-slate-200 dark:bg-zinc-800/40 dark:border-zinc-700 text-slate-800 dark:text-zinc-200";
       case "english":
-        return "bg-sky-50/70 border-sky-200/50 dark:bg-sky-950/20 dark:border-sky-900/30 text-sky-900 dark:text-sky-200";
+        return "bg-amber-50/70 border-amber-200/50 dark:bg-amber-950/20 dark:border-amber-900/30 text-amber-900 dark:text-amber-200";
       default:
         return "bg-slate-50 border-slate-200 dark:bg-zinc-800 dark:border-zinc-700 text-slate-800 dark:text-zinc-200";
     }
@@ -50,7 +50,7 @@ export function GradeEditorTable({
         return (
           <div
             key={sem}
-            className="bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800 rounded-3xl p-5 shadow-sm space-y-4"
+            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 shadow-sm space-y-4"
           >
             <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-zinc-800 pb-2">
               ภาคการศึกษา ม.{Math.ceil(sem / 2)} เทอม {sem % 2 === 0 ? 2 : 1} (Semester {sem})
@@ -60,7 +60,7 @@ export function GradeEditorTable({
               {semesterGrades[sem].map((course) => (
                 <div
                   key={course.id}
-                  className={`p-3 border rounded-2xl grid sm:grid-cols-12 gap-3.5 items-center ${getSubjectStyle(
+                  className={`p-3 border grid sm:grid-cols-12 gap-3.5 items-center ${getSubjectStyle(
                     course.subjectGroup
                   )}`}
                 >
@@ -79,7 +79,7 @@ export function GradeEditorTable({
                       value={course.courseCode}
                       disabled={isReadOnly}
                       onChange={(e) => handleGradeChange(course.id, "courseCode", e.target.value)}
-                      className="w-full px-2 py-1 bg-white/70 dark:bg-zinc-950/30 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-bold font-mono focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
+                      className="w-full px-2 py-1 bg-white/70 dark:bg-zinc-950/30 border border-white/20 dark:border-zinc-800 rounded-none text-xs font-bold font-mono focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
                     />
                   </div>
 
@@ -93,7 +93,7 @@ export function GradeEditorTable({
                       value={course.courseName}
                       disabled={isReadOnly}
                       onChange={(e) => handleGradeChange(course.id, "courseName", e.target.value)}
-                      className="w-full px-2 py-1 bg-white/70 dark:bg-zinc-950/30 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-medium focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
+                      className="w-full px-2 py-1 bg-white/70 dark:bg-zinc-950/30 border border-white/20 dark:border-zinc-800 rounded-none text-xs font-medium focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
                     />
                   </div>
 
@@ -110,7 +110,7 @@ export function GradeEditorTable({
                       value={course.credit}
                       disabled={isReadOnly}
                       onChange={(e) => handleGradeChange(course.id, "credit", e.target.value)}
-                      className="w-full px-2 py-1 bg-white/75 dark:bg-zinc-950/40 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-black text-center font-mono focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
+                      className="w-full px-2 py-1 bg-white/75 dark:bg-zinc-950/40 border border-white/20 dark:border-zinc-800 rounded-none text-xs font-black text-center font-mono focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
                     />
                   </div>
 
@@ -127,7 +127,7 @@ export function GradeEditorTable({
                       value={course.grade}
                       disabled={isReadOnly}
                       onChange={(e) => handleGradeChange(course.id, "grade", e.target.value)}
-                      className="w-full px-2 py-1 bg-white/75 dark:bg-zinc-950/40 border border-white/20 dark:border-zinc-800 rounded-lg text-xs font-black text-center font-mono focus:outline-hidden text-indigo-600 dark:text-indigo-400 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
+                      className="w-full px-2 py-1 bg-white/75 dark:bg-zinc-950/40 border border-white/20 dark:border-zinc-800 rounded-none text-xs font-black text-center font-mono focus:outline-hidden text-[#0b52a7] dark:text-blue-400 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/50 dark:disabled:bg-zinc-800/20"
                     />
                   </div>
                 </div>

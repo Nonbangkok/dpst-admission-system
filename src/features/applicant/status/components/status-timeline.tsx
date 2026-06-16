@@ -1,7 +1,6 @@
 import { CheckCircle2 } from "lucide-react";
 import { TIMELINE_STEPS } from "../constants";
 import { getCurrentStatusIndex } from "../utils/status-details";
-import statusStyles from "@/styles/status.module.css";
 import { cn } from "@/lib/utils";
 
 type TimelineProps = {
@@ -15,7 +14,7 @@ export function StatusTimeline({ status, application }: TimelineProps) {
   const currentStatusIndex = getCurrentStatusIndex(status);
 
   return (
-    <div className={statusStyles.timelineCard}>
+    <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 border-l-4 border-l-yellow-400 p-6 sm:p-8 shadow-sm">
       <h3 className="text-xs font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-widest mb-8 text-center sm:text-left">
         เส้นทางการพิจารณาและคัดเลือก
       </h3>
@@ -26,7 +25,7 @@ export function StatusTimeline({ status, application }: TimelineProps) {
           style={{ left: "25%", right: "25%" }}
         />
         <div
-          className="absolute top-6 h-[2px] bg-blue-600 -z-10 hidden sm:block transition-all duration-500"
+          className="absolute top-6 h-[2px] bg-[#0b52a7] -z-10 hidden sm:block transition-all duration-500"
           style={{
             left: "25%",
             right: "25%",
@@ -46,11 +45,11 @@ export function StatusTimeline({ status, application }: TimelineProps) {
               >
                 <div
                   className={cn(
-                    "h-12 w-12 rounded-full flex items-center justify-center border font-bold text-base transition-all duration-300 ring-4 shrink-0",
+                    "h-12 w-12 flex items-center justify-center border font-bold text-base transition-all duration-300 ring-4 shrink-0",
                     isCurrent
-                      ? "bg-blue-600 border-blue-600 text-white ring-blue-100 dark:ring-blue-950/30 scale-105"
+                      ? "bg-[#0b52a7] border-[#0b52a7] text-white ring-blue-100 dark:ring-blue-950/30 scale-105"
                       : isDone
-                        ? "bg-emerald-100 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 ring-transparent"
+                        ? "bg-[#0b52a7]/10 dark:bg-blue-950/30 border-[#0b52a7]/30 dark:border-blue-800 text-[#0b52a7] dark:text-blue-400 ring-transparent"
                         : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-400 dark:text-zinc-500 ring-transparent"
                   )}
                 >
@@ -74,7 +73,7 @@ export function StatusTimeline({ status, application }: TimelineProps) {
                     {step.desc}
                   </span>
                   {time && isDone && (
-                    <span className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 mt-1 font-bold">
+                    <span className="text-[9px] font-mono text-[#0b52a7] dark:text-blue-400 mt-1 font-bold">
                       {new Date(time).toLocaleDateString("th-TH", {
                         day: "numeric",
                         month: "short",

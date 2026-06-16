@@ -81,16 +81,16 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
   return (
     <>
       {/* Mobile Top Header */}
-      <header className="md:hidden w-full bg-slate-900 text-white p-4 flex justify-between items-center border-b border-white/10 z-30 shadow-md">
+      <header className="md:hidden w-full bg-[#08315f] text-white p-4 flex justify-between items-center border-b border-white/10 z-30 shadow-md">
         <div className="flex items-center gap-2.5">
-          <div className="p-1.5 bg-linear-to-tr from-indigo-500 to-purple-500 rounded-lg">
+          <div className="p-1.5 bg-[#0b52a7]">
             <GraduationCap className="h-5 w-5" />
           </div>
           <span className="font-bold text-sm tracking-wide">DPST Admin Portal</span>
         </div>
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 focus:outline-hidden transition-colors"
+          className="p-1.5 bg-white/10 hover:bg-white/20 focus:outline-hidden transition-colors"
         >
           {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -106,7 +106,7 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
 
       {/* Sidebar navigation */}
       <aside
-        className={`fixed md:sticky top-0 left-0 h-screen w-[280px] bg-slate-900 text-white flex flex-col justify-between border-r border-white/10 z-40 transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed md:sticky top-0 left-0 h-screen w-[280px] bg-[#08315f] text-white flex flex-col justify-between border-r border-white/10 z-40 transition-transform duration-300 md:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -134,15 +134,15 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setIsOpen(false)}
-                  className={`group relative flex items-center justify-between p-3 pl-4 rounded-xl transition-all duration-200 ${
+                  className={`group relative flex items-center justify-between p-3 pl-4 transition-all duration-200 ${
                     active
-                      ? "bg-linear-to-r from-indigo-600/90 to-purple-600/90 text-white font-semibold shadow-md shadow-indigo-950/50 ring-1 ring-white/10"
-                      : "text-slate-400 hover:text-white hover:bg-white/5"
+                      ? "bg-[#0b52a7] text-white font-semibold shadow-md shadow-slate-950/40"
+                      : "text-slate-300 hover:text-white hover:bg-white/5"
                   }`}
                 >
-                  {/* Premium vertical active indicator bar */}
+                  {/* Vertical active indicator bar (gold) */}
                   {active && (
-                    <div className="absolute left-1 top-3.5 bottom-3.5 w-1 bg-white rounded-full animate-in fade-in duration-300" />
+                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-yellow-400 animate-in fade-in duration-300" />
                   )}
                   <div className="flex items-center gap-3.5">
                     <item.icon
@@ -154,7 +154,7 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
                       <p className="text-sm font-semibold">{item.name}</p>
                       <p
                         className={`text-[10px] mt-0.5 ${
-                          active ? "text-indigo-200" : "text-slate-500 group-hover:text-slate-400"
+                          active ? "text-blue-100" : "text-slate-500 group-hover:text-slate-400"
                         }`}
                       >
                         {item.desc}
@@ -177,7 +177,7 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
         {/* User Footer Profile & Logout */}
         <div className="p-4 border-t border-white/10 space-y-3 bg-slate-950/40">
           <div className="flex items-center gap-3 px-2">
-            <div className="w-8 h-8 rounded-full bg-linear-to-tr from-indigo-600 to-purple-600 flex items-center justify-center font-bold text-sm ring-1 ring-white/20 text-white uppercase">
+            <div className="w-8 h-8 bg-[#0b52a7] flex items-center justify-center font-bold text-sm ring-1 ring-white/20 text-white uppercase">
               {username[0]}
             </div>
             <div className="overflow-hidden">
@@ -188,7 +188,7 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
 
           <button
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 p-2.5 bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 hover:text-rose-200 rounded-xl transition-all duration-200 text-xs font-bold ring-1 ring-rose-500/10 cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 p-2.5 bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 hover:text-rose-200 transition-all duration-200 text-xs font-bold ring-1 ring-rose-500/10 cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>ออกจากระบบ</span>

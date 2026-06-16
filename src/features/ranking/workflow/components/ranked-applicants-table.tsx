@@ -17,11 +17,11 @@ export function RankedApplicantsTable({
   totalCount,
 }: RankedApplicantsTableProps) {
   return (
-    <GlassCard className="space-y-6 rounded-3xl border border-slate-200/70 bg-white/85 p-6 md:p-8 dark:border-zinc-800 dark:bg-zinc-900/75">
+    <GlassCard className="space-y-6 border border-slate-200 border-l-4 border-l-[#0b52a7] bg-white p-6 md:p-8 dark:border-zinc-800 dark:bg-zinc-900">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
-            <Award className="h-5 w-5 text-indigo-500" />
+            <Award className="h-5 w-5 text-[#0b52a7]" />
             สรุปอันดับผลการประเมินคัดเลือกอย่างเป็นทางการ ({totalCount} คน)
           </h2>
           <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-zinc-400">
@@ -36,12 +36,12 @@ export function RankedApplicantsTable({
             value={query}
             placeholder="ค้นชื่อ, โรงเรียน หรือเลขที่สอบ..."
             onChange={(event) => onQueryChange(event.target.value)}
-            className="h-10 rounded-xl bg-white pl-10 text-xs font-semibold dark:bg-zinc-900"
+            className="h-10 rounded-none bg-white pl-10 text-xs font-semibold dark:bg-zinc-900"
           />
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-zinc-800/80">
+      <div className="overflow-x-auto border border-slate-100 dark:border-zinc-800/80">
         {applicants.length > 0 ? (
           <table className="min-w-[1000px] w-full border-collapse text-left text-xs">
             <thead>
@@ -76,10 +76,10 @@ export function RankedApplicantsTable({
                 return (
                   <tr
                     key={applicant.id}
-                    className={`transition-colors hover:bg-slate-50/40 dark:hover:bg-zinc-800/20 ${isTopThree ? "bg-indigo-500/[0.01]" : ""}`}
+                    className={`transition-colors hover:bg-slate-50/40 dark:hover:bg-zinc-800/20 ${isTopThree ? "bg-[#0b52a7]/[0.02]" : ""}`}
                   >
                     <td className="px-4 py-3.5 text-center">
-                      <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] ${badgeStyles}`}>
+                      <span className={`inline-flex h-6 w-6 items-center justify-center text-[10px] ${badgeStyles}`}>
                         {applicant.rank}
                       </span>
                     </td>
@@ -90,7 +90,7 @@ export function RankedApplicantsTable({
                       {applicant.title} {applicant.firstName} {applicant.lastName}
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-slate-600 dark:text-zinc-400">{applicant.schoolName}</td>
-                    <td className="px-4 py-3.5 text-center font-black text-indigo-600 dark:text-indigo-400">
+                    <td className="px-4 py-3.5 text-center font-black text-[#0b52a7] dark:text-blue-400">
                       {Number(applicant.totalExamScore).toFixed(2)}
                     </td>
                     <td className="px-4 py-3.5 text-center font-semibold text-slate-700 dark:text-zinc-300">
@@ -102,13 +102,13 @@ export function RankedApplicantsTable({
                     <td className="px-4 py-3.5 text-center font-mono font-bold text-slate-500 dark:text-zinc-500">
                       {applicant.announcementOrder}
                     </td>
-                    <td className="px-4 py-3.5 text-center font-semibold text-indigo-600/80 dark:text-indigo-400/80">
+                    <td className="px-4 py-3.5 text-center font-semibold text-[#0b52a7]/80 dark:text-blue-400/80">
                       {Number(applicant.mathGpa).toFixed(2)}
                     </td>
-                    <td className="px-4 py-3.5 text-center font-semibold text-purple-600/80 dark:text-purple-400/80">
+                    <td className="px-4 py-3.5 text-center font-semibold text-slate-600 dark:text-zinc-400">
                       {Number(applicant.scienceGpa).toFixed(2)}
                     </td>
-                    <td className="px-4 py-3.5 text-center font-mono font-black text-teal-600/80 dark:text-teal-400/80">
+                    <td className="px-4 py-3.5 text-center font-mono font-black text-slate-700 dark:text-zinc-300">
                       {Number(applicant.mathSciGpa).toFixed(2)}
                     </td>
                     <td className="px-4 py-3.5 text-center font-semibold text-emerald-600/80 dark:text-emerald-400/80">

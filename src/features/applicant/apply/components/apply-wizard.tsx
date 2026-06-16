@@ -13,8 +13,7 @@ import { StepEducation } from "./steps/step-education";
 import { StepGrades } from "./steps/step-grades";
 import { StepUploads } from "./steps/step-uploads";
 import { StepReview } from "./steps/step-review";
-import layoutStyles from "@/styles/apply-layout.module.css";
-import formStyles from "@/styles/form.module.css";
+import { formStyles, layoutStyles } from "../form-ui";
 
 export function ApplyWizard() {
   const { step } = useApplyForm();

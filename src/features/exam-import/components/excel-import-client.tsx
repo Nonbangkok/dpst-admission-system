@@ -39,7 +39,7 @@ export default function ExcelImportClient() {
 
       {/* Global Toast Banners */}
       {errorMsg && (
-        <div className="flex items-start gap-3 bg-rose-50 border border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/30 text-rose-700 dark:text-rose-400 p-4 rounded-3xl animate-in shake duration-300">
+        <div className="flex items-start gap-3 bg-rose-50 border border-l-4 border-rose-200 border-l-rose-500 dark:bg-rose-950/20 dark:border-rose-900/30 text-rose-700 dark:text-rose-400 p-4 animate-in shake duration-300">
           <AlertCircle className="h-5.5 w-5.5 text-rose-500 shrink-0 mt-0.5" />
           <div>
             <p className="text-sm font-bold">เกิดข้อขัดข้องในการตรวจสอบ</p>
@@ -49,7 +49,7 @@ export default function ExcelImportClient() {
       )}
 
       {successMsg && (
-        <div className="flex items-start gap-3 bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-900/30 text-emerald-700 dark:text-emerald-400 p-4 rounded-3xl animate-in fade-in duration-300">
+        <div className="flex items-start gap-3 bg-emerald-50 border border-l-4 border-emerald-200 border-l-emerald-500 dark:bg-emerald-950/20 dark:border-emerald-900/30 text-emerald-700 dark:text-emerald-400 p-4 animate-in fade-in duration-300">
           <CheckCircle className="h-5.5 w-5.5 text-emerald-500 shrink-0 mt-0.5" />
           <div>
             <p className="text-sm font-bold">ดำเนินการนำเข้าข้อมูลเสร็จสิ้น</p>

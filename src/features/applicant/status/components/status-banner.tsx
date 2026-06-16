@@ -1,5 +1,4 @@
 import { getStatusDetails } from "../utils/status-details";
-import statusStyles from "@/styles/status.module.css";
 import { cn } from "@/lib/utils";
 
 export function StatusBanner({ status }: { status: string }) {
@@ -7,8 +6,13 @@ export function StatusBanner({ status }: { status: string }) {
   const StatusIcon = details.icon;
 
   return (
-    <div className={cn(statusStyles.statusBanner, details.colorClass)}>
-      <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-inherit shadow-sm shrink-0">
+    <div
+      className={cn(
+        "border border-l-4 p-6 sm:p-8 flex flex-col sm:flex-row items-start gap-4 sm:gap-6 shadow-sm",
+        details.colorClass
+      )}
+    >
+      <div className="p-4 bg-white dark:bg-zinc-900 border border-inherit shadow-sm shrink-0">
         <StatusIcon className="h-8 w-8" />
       </div>
       <div className="space-y-2 flex-1">

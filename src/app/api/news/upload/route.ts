@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { env } from "@/server/env";
 import { randomUUID } from "crypto";
+import { isAllowedFileContent } from "@/server/files/validate-upload";
 
 export async function POST(request: Request) {
   // 1. Authenticate the admin session
@@ -49,13 +50,30 @@ export async function POST(request: Request) {
     const newsUploadDir = path.join(baseUploadDir, "public-news");
     await fs.mkdir(newsUploadDir, { recursive: true });
 
-    // Generate secure random UUID name to comply with file security best practices
-    const originalExt = path.extname(file.name) || ".jpg";
-    const storedName = `${randomUUID()}${originalExt}`;
+    // Derive the extension from the validated MIME type — never trust the
+    // client-supplied filename (prevents .svg / double-extension smuggling).
+    const MIME_TO_EXT: Record<string, string> = {
+      "image/png": ".png",
+      "image/jpeg": ".jpg",
+      "image/jpg": ".jpg",
+      "image/gif": ".gif",
+      "image/webp": ".webp",
+    };
+    const ext = MIME_TO_EXT[file.type] ?? ".jpg";
+    const storedName = `${randomUUID()}${ext}`;
     const filePath = path.join(newsUploadDir, storedName);
 
     // Stream and write buffer to local file system
     const buffer = Buffer.from(await file.arrayBuffer());
+
+    // Verify real content type from magic bytes (Content-Type is spoofable).
+    if (!isAllowedFileContent(buffer, ["image/png", "image/jpeg", "image/gif", "image/webp"])) {
+      return NextResponse.json(
+        { error: "เนื้อหาไฟล์ไม่ตรงกับชนิดรูปภาพที่อนุญาต (PNG, JPG, GIF, WEBP)" },
+        { status: 400 }
+      );
+    }
+
     await fs.writeFile(filePath, buffer);
 
     return NextResponse.json({

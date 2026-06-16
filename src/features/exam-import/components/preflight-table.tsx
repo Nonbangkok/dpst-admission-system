@@ -24,7 +24,7 @@ export function PreflightTable({
   setFilterMismatchOnly,
 }: PreflightTableProps) {
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800 rounded-3xl p-6 shadow-sm space-y-5">
+    <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 border-l-4 border-l-[#0b52a7] p-6 shadow-sm space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-zinc-850 pb-4">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -37,12 +37,12 @@ export function PreflightTable({
 
         {/* Mismatch toggle checkbox filter */}
         {mismatchCount > 0 && (
-          <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/20 px-3 py-2 rounded-xl border border-amber-100 dark:border-amber-900/30">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/20 px-3 py-2 border border-amber-100 dark:border-amber-900/30">
             <input
               type="checkbox"
               checked={filterMismatchOnly}
               onChange={(e) => setFilterMismatchOnly(e.target.checked)}
-              className="h-3.5 w-3.5 cursor-pointer accent-amber-500 rounded-md"
+              className="h-3.5 w-3.5 cursor-pointer accent-amber-500"
             />
             <span>กรองแสดงเฉพาะคอลัมน์ที่ไม่พบคู่ตรง ({mismatchCount})</span>
           </label>
@@ -96,12 +96,12 @@ export function PreflightTable({
                 </td>
                 <td className="py-2.5 px-3 text-center">
                   {row.status === "matched" ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 rounded-md font-bold">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 font-bold">
                       <span className="w-1 h-1 bg-emerald-500 rounded-full" />
                       จับคู่สำเร็จ
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400 rounded-md font-bold">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400 font-bold">
                       <span className="w-1 h-1 bg-amber-500 rounded-full" />
                       พบคะแนนเดี่ยว
                     </span>

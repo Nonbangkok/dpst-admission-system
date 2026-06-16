@@ -39,7 +39,7 @@ export function GradeRowEditor({
           value={grade.courseCode}
           onChange={(event) => onCourseCodeChange(event.target.value.toUpperCase())}
           className={cn(
-            "w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold",
+            "w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-none focus:outline-none focus:ring-1 focus:ring-[#0b52a7] font-mono font-bold",
             isCodeErr
               ? "border-rose-500/80 dark:border-rose-900 bg-rose-50/10 dark:bg-rose-950/10 text-rose-600 focus:ring-rose-500"
               : "border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200"
@@ -57,7 +57,7 @@ export function GradeRowEditor({
           value={grade.credit}
           onChange={(event) => onCreditChange(event.target.value)}
           className={cn(
-            "w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono",
+            "w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-none focus:outline-none focus:ring-1 focus:ring-[#0b52a7] font-mono",
             isCreditMissing
               ? "border-rose-500/80 dark:border-rose-900 bg-rose-50/10 dark:bg-rose-950/10 text-rose-600 focus:ring-rose-500"
               : "border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200"
@@ -82,7 +82,7 @@ export function GradeRowEditor({
           value={grade.grade}
           onChange={(event) => onGradeChange(event.target.value)}
           className={cn(
-            "w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold",
+            "w-full text-center py-2 px-2 text-xs bg-white dark:bg-zinc-800 border rounded-none focus:outline-none focus:ring-1 focus:ring-[#0b52a7] font-mono font-bold",
             isGradeMissing
               ? "border-rose-500/80 dark:border-rose-900 bg-rose-50/10 dark:bg-rose-950/10 text-rose-600 focus:ring-rose-500"
               : "border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200"
@@ -107,7 +107,7 @@ export function GradeRowEditor({
           <button
             type="button"
             onClick={onRemove}
-            className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors inline-flex justify-center items-center"
+            className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-none transition-colors inline-flex justify-center items-center"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>

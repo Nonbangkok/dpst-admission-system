@@ -17,12 +17,12 @@ export default function DashboardWrapper({
   children,
 }: DashboardWrapperProps) {
   return (
-    <div className="p-6 md:p-10 max-w-7xl mx-auto w-full h-full overflow-y-auto space-y-8 animate-in fade-in slide-in-from-bottom-3 duration-300 font-sans">
+    <div className="p-6 md:p-10 max-w-7xl mx-auto w-full h-full overflow-y-auto space-y-8 animate-in fade-in slide-in-from-bottom-3 duration-300 font-prompt">
       {/* Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-slate-200 dark:border-zinc-800 pb-5">
         <div className="flex items-start gap-3.5">
           {Icon && (
-            <div className="p-2.5 bg-indigo-600 rounded-2xl text-white shadow-md shadow-indigo-650/15 dark:shadow-none shrink-0 mt-0.5">
+            <div className="p-2.5 bg-[#0b52a7] text-white shadow-sm shrink-0 mt-0.5">
               <Icon className="h-6 w-6" />
             </div>
           )}

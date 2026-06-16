@@ -25,10 +25,10 @@ export function UploadDropzone({
       onDragLeave={handleDrag}
       onDrop={handleDrop}
       onClick={() => fileInputRef.current?.click()}
-      className={`border-2 border-dashed rounded-3xl p-12 text-center cursor-pointer transition-all duration-300 flex flex-col items-center justify-center min-h-[300px] ${
+      className={`border-2 border-dashed p-12 text-center cursor-pointer transition-all duration-300 flex flex-col items-center justify-center min-h-[300px] ${
         isDragActive
-          ? "border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/15"
-          : "border-slate-350 dark:border-zinc-800 hover:border-indigo-400 dark:hover:border-indigo-950 bg-white dark:bg-zinc-900 hover:bg-slate-50/50 dark:hover:bg-zinc-800/10"
+          ? "border-[#0b52a7] bg-[#0b52a7]/5 dark:bg-blue-950/15"
+          : "border-slate-300 dark:border-zinc-800 hover:border-[#0b52a7] dark:hover:border-blue-900 bg-white dark:bg-zinc-900 hover:bg-slate-50/50 dark:hover:bg-zinc-800/10"
       }`}
     >
       <input
@@ -41,7 +41,7 @@ export function UploadDropzone({
 
       {isParsing ? (
         <div className="space-y-4">
-          <Loader2 className="h-12 w-12 text-indigo-500 animate-spin mx-auto" />
+          <Loader2 className="h-12 w-12 text-[#0b52a7] animate-spin mx-auto" />
           <div>
             <p className="text-base font-bold text-slate-800 dark:text-zinc-200">
               กำลังประมวลผลวิเคราะห์ไฟล์ (Preflight Check)...
@@ -53,7 +53,7 @@ export function UploadDropzone({
         </div>
       ) : (
         <div className="space-y-5 max-w-md">
-          <div className="p-4 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-3xl w-fit mx-auto">
+          <div className="p-4 bg-[#0b52a7]/10 dark:bg-blue-950/40 text-[#0b52a7] dark:text-blue-400 w-fit mx-auto">
             <Upload className="h-8 w-8" />
           </div>
           <div className="space-y-1.5">
@@ -61,10 +61,10 @@ export function UploadDropzone({
               ลากไฟล์ข้อมูล Excel มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์
             </p>
             <p className="text-xs font-semibold text-slate-500 dark:text-zinc-500">
-              รองรับรูปแบบเฉพาะนามสกุลไฟล์ <span className="font-bold text-indigo-500 font-mono">.xlsx</span> เท่านั้น
+              รองรับรูปแบบเฉพาะนามสกุลไฟล์ <span className="font-bold text-[#0b52a7] font-mono">.xlsx</span> เท่านั้น
             </p>
           </div>
-          <div className="text-[10px] bg-slate-100 dark:bg-zinc-800 p-3 rounded-2xl text-slate-500 leading-relaxed font-semibold">
+          <div className="text-[10px] bg-slate-100 dark:bg-zinc-800 p-3 text-slate-500 leading-relaxed font-semibold">
             <span className="font-bold block text-slate-600 dark:text-zinc-400 mb-1">
               💡 คำแนะนำคอลัมน์ Excel:
             </span>

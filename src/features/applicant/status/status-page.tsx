@@ -1,12 +1,14 @@
 "use client";
 
 import { Suspense } from "react";
+import { Navbar } from "@/components/shared/navbar";
+import { Footer } from "@/components/shared/footer";
+import { ContactFab } from "@/components/shared/contact-fab";
+import { PageBanner } from "@/components/shared/page-banner";
 import { LoadingScreen } from "@/components/shared/loading-screen";
-import { BackLink } from "@/components/shared/back-link";
 import { StatusSearchProvider } from "./status-search-context";
 import { StatusSearchForm } from "./components/status-search-form";
 import { StatusResults } from "./components/status-results";
-import layoutStyles from "@/styles/layout.module.css";
 
 function StatusLoading() {
   return <LoadingScreen message="กำลังโหลดระบบติดตามสถานะ..." />;
@@ -14,19 +16,21 @@ function StatusLoading() {
 
 function StatusContent() {
   return (
-    <div className={layoutStyles.pageGradient}>
-      <div className={layoutStyles.gradientBar} />
-      <main className={layoutStyles.contentShell}>
-        <BackLink />
-        <div className={layoutStyles.pageTitle}>
-          <h1 className={layoutStyles.pageHeading}>ตรวจสอบสถานะการสมัครเรียน</h1>
-          <p className={layoutStyles.pageDescription}>
-            ป้อนเลขประจำตัวประชาชน 13 หลักเพื่อดึงข้อมูลขั้นตอนการคัดเลือกปัจจุบันและข้อความแจ้งผลเอกสารของนักเรียน
-          </p>
-        </div>
+    <div className="min-h-screen bg-white dark:bg-zinc-950 text-slate-800 dark:text-zinc-200 font-prompt">
+      <Navbar />
+
+      <PageBanner
+        title="ตรวจสอบสถานะการสมัครเรียน"
+        subtitle="ป้อนเลขประจำตัวประชาชน 13 หลัก เพื่อดึงข้อมูลขั้นตอนการคัดเลือกและผลการตรวจเอกสารของนักเรียน"
+      />
+
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
         <StatusSearchForm />
         <StatusResults />
       </main>
+
+      <Footer />
+      <ContactFab />
     </div>
   );
 }

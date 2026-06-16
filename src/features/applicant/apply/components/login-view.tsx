@@ -18,8 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useApplyForm } from "../apply-form-context";
-import layoutStyles from "@/styles/apply-layout.module.css";
-import formStyles from "@/styles/form.module.css";
+import { formStyles, layoutStyles } from "../form-ui";
 import { cn } from "@/lib/utils";
 
 export function LoginView() {
@@ -117,7 +116,7 @@ export function LoginView() {
   return (
     <div className={layoutStyles.loginPage}>
       <Card className={cn(formStyles.loginCard, "gap-0 py-8 relative overflow-hidden max-w-lg w-full mx-4 shadow-xl border-slate-200 dark:border-zinc-700 rounded-none")}>
-        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-1 bg-yellow-400 pointer-events-none" />
 
         <CardContent className="flex flex-col items-center mb-6 text-center space-y-3 pt-0">
           <div className="flex items-center gap-3.5 p-3.5">
@@ -157,12 +156,12 @@ export function LoginView() {
                   {nationalIdInput.length === 13 && (
                     <div className="absolute right-3.5 top-3">
                       {isValidNationalId ? (
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600">
+                        <span className="flex h-6 w-6 items-center justify-center bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600">
                           <Check className="h-3.5 w-3.5" />
                         </span>
                       ) : (
                         <span
-                          className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600"
+                          className="flex h-6 w-6 items-center justify-center bg-rose-100 dark:bg-rose-950/50 text-rose-600"
                           title="Checksum ไม่ถูกต้อง"
                         >
                           <AlertTriangle className="h-3.5 w-3.5" />
@@ -251,7 +250,7 @@ export function LoginView() {
                     <button
                       type="button"
                       onClick={() => switchMode("forgot")}
-                      className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                      className="text-[11px] font-semibold text-[#0b52a7] hover:text-[#08407f] dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
                     >
                       ลืมรหัสผ่าน?
                     </button>
@@ -350,7 +349,7 @@ export function LoginView() {
                 <button
                   type="button"
                   onClick={() => switchMode("register")}
-                  className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                  className="font-bold text-[#0b52a7] hover:text-[#08407f] dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
                 >
                   ลงทะเบียนผู้สมัครใหม่ที่นี่
                 </button>

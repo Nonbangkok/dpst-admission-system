@@ -40,14 +40,12 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 flex flex-col justify-center items-center relative overflow-hidden px-4 font-sans select-none">
-      {/* Premium Ambient Background Effects */}
-      <div className="pointer-events-none absolute inset-0 opacity-45 dpst-grid-pattern z-0" />
-      <div className="pointer-events-none absolute -top-48 -left-36 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl dark:bg-indigo-500/15 z-0" />
-      <div className="pointer-events-none absolute -right-36 top-36 h-96 w-96 rounded-full bg-emerald-400/8 blur-3xl dark:bg-emerald-500/8 z-0" />
+    <div className="min-h-screen bg-white dark:bg-zinc-950 flex flex-col justify-center items-center relative overflow-hidden px-4 font-prompt select-none">
+      {/* Subtle institutional grid background */}
+      <div className="pointer-events-none absolute inset-0 opacity-40 dpst-grid-pattern z-0" />
 
-      {/* Decorative Top Border Line */}
-      <div className="absolute top-0 left-0 w-full h-[3px] bg-linear-to-r from-blue-500 via-indigo-500 to-purple-500" />
+      {/* Decorative Top Accent Line (gold) */}
+      <div className="absolute top-0 left-0 w-full h-1 bg-yellow-400" />
 
       <div className="w-full max-w-md z-10 space-y-7 animate-in fade-in zoom-in-95 duration-500">
         {/* Centered Brand Logos Stacked Vertically */}
@@ -56,11 +54,11 @@ export default function AdminLoginPage() {
           <img src="/dpste.png" alt="DPST Logo Text" className="h-12 sm:h-14 w-auto object-contain" />
         </div>
 
-        {/* Homepage-styled Glassmorphic Login Card */}
-        <div className="bg-white/80 dark:bg-zinc-900/60 border border-slate-200/80 dark:border-zinc-800/80 rounded-3xl p-8 sm:p-10 shadow-xl shadow-slate-900/5 dark:shadow-black/35 backdrop-blur-xl space-y-6">
+        {/* Formal Login Card */}
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 border-t-4 border-t-[#0b52a7] p-8 sm:p-10 shadow-sm space-y-6">
 
           {errorMsg && (
-            <div className="flex items-start gap-2.5 bg-rose-50 border border-rose-200 text-rose-700 p-3.5 rounded-2xl text-xs sm:text-sm animate-in shake duration-300 dark:bg-rose-950/20 dark:border-rose-500/30 dark:text-rose-200">
+            <div className="flex items-start gap-2.5 bg-rose-50 border border-rose-200 text-rose-700 p-3.5 text-xs sm:text-sm animate-in shake duration-300 dark:bg-rose-950/20 dark:border-rose-500/30 dark:text-rose-200">
               <ShieldAlert className="h-5 w-5 text-rose-500 dark:text-rose-400 shrink-0" />
               <span>{errorMsg}</span>
             </div>
@@ -83,7 +81,7 @@ export default function AdminLoginPage() {
                   disabled={isPending}
                   required
                   placeholder="admin"
-                  className="w-full pl-10 pr-4 py-3 bg-white/50 dark:bg-zinc-950/30 border border-slate-200 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-zinc-100 text-sm placeholder-slate-400 dark:placeholder-zinc-650 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all duration-200"
+                  className="w-full pl-10 pr-4 py-3 bg-white/50 dark:bg-zinc-950/30 border border-slate-200 dark:border-zinc-800 rounded-none text-slate-900 dark:text-zinc-100 text-sm placeholder-slate-400 dark:placeholder-zinc-650 focus:outline-hidden focus:ring-2 focus:ring-[#0b52a7]/25 focus:border-[#0b52a7] transition-all duration-200"
                 />
               </div>
             </div>
@@ -104,7 +102,7 @@ export default function AdminLoginPage() {
                   disabled={isPending}
                   required
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-10 py-3 bg-white/50 dark:bg-zinc-950/30 border border-slate-200 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-zinc-100 text-sm placeholder-slate-400 dark:placeholder-zinc-650 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all duration-200"
+                  className="w-full pl-10 pr-10 py-3 bg-white/50 dark:bg-zinc-950/30 border border-slate-200 dark:border-zinc-800 rounded-none text-slate-900 dark:text-zinc-100 text-sm placeholder-slate-400 dark:placeholder-zinc-650 focus:outline-hidden focus:ring-2 focus:ring-[#0b52a7]/25 focus:border-[#0b52a7] transition-all duration-200"
                 />
                 <button
                   type="button"
@@ -120,7 +118,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={isPending}
-              className="w-full mt-2 py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-2xl transition-all duration-200 cursor-pointer shadow-lg shadow-indigo-500/18 hover:shadow-indigo-500/25 flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
+              className="w-full mt-2 py-3.5 px-4 bg-[#0b52a7] hover:bg-[#08407f] text-white font-bold text-sm transition-all duration-200 cursor-pointer shadow-sm flex items-center justify-center gap-2"
             >
               {isPending ? (
                 <>

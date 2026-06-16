@@ -41,11 +41,6 @@ export function useReviewCanvasController(application: Application) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  // 4. Image Viewer state
-  const [activeDocType, setActiveDocType] = useState<"transcript" | "photo" | "id_card">("transcript");
-  const [zoom, setZoom] = useState(1);
-  const [rotations, setRotations] = useState<Record<number, number>>({}); // rotation degrees by attachment ID
-
   // Compute live averages on the client side whenever grades change
   const liveAverages = useMemo(() => {
     let mathSum = 0;
@@ -182,19 +177,6 @@ export function useReviewCanvasController(application: Application) {
     }
   };
 
-  // Document attachments filtered by selected doc tab
-  const filteredAttachments = useMemo(() => {
-    return application.attachments.filter((a) => a.documentType === activeDocType);
-  }, [application.attachments, activeDocType]);
-
-  // Rotate handler
-  const handleRotate = (id: number) => {
-    setRotations((prev) => ({
-      ...prev,
-      [id]: (prev[id] || 0) + 90,
-    }));
-  };
-
   return {
     isReadOnly,
     grades,
@@ -210,18 +192,11 @@ export function useReviewCanvasController(application: Application) {
     actionSuccess,
     setActionError,
     setActionSuccess,
-    activeDocType,
-    setActiveDocType,
-    zoom,
-    setZoom,
-    rotations,
     liveAverages,
     semesterGrades,
     handleGradeChange,
     handleSaveGrades,
     handleApprove,
     handleReject,
-    filteredAttachments,
-    handleRotate,
   };
 }

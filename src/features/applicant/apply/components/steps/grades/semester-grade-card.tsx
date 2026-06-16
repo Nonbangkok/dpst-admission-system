@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import type { GradeRow } from "@/features/applicant/apply/types";
-import formStyles from "@/styles/form.module.css";
+import { formStyles } from "../../../form-ui";
 import { GradeRowEditor } from "./grade-row-editor";
 
 type SemesterGradeCardProps = {
@@ -52,7 +52,7 @@ export function SemesterGradeCard({
           {semTitle}
         </h3>
         {!completeness.isComplete ? (
-          <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/35 px-2.5 py-0.5 rounded-full shrink-0 border border-amber-200 dark:border-amber-900/45">
+          <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/35 px-2.5 py-0.5 shrink-0 border border-amber-200 dark:border-amber-900/45">
             ⚠️ ขาดวิชา: {completeness.missing.join(", ")}
           </span>
         ) : null}
@@ -97,7 +97,7 @@ export function SemesterGradeCard({
           type="button"
           variant="ghost"
           onClick={() => addGradeRow(semNum)}
-          className="gap-1.5 text-[10px] sm:text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 h-auto px-3 py-1.5 uppercase tracking-wider bg-indigo-50/60 hover:bg-indigo-100/70 dark:bg-zinc-800/60"
+          className="gap-1.5 text-[10px] sm:text-xs font-semibold text-[#0b52a7] hover:text-[#08407f] dark:text-blue-400 h-auto px-3 py-1.5 rounded-none uppercase tracking-wider bg-[#0b52a7]/8 hover:bg-[#0b52a7]/15 dark:bg-zinc-800/60"
         >
           <span>+ เพิ่มรายวิชาบังคับพื้นฐาน</span>
         </Button>

@@ -4,7 +4,7 @@ import { Check, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { APPLY_STEPS } from "../../constants";
 import { useApplyForm } from "../../apply-form-context";
-import layoutStyles from "@/styles/apply-layout.module.css";
+import { layoutStyles } from "../../form-ui";
 import { cn } from "@/lib/utils";
 
 export function DesktopSidebar() {

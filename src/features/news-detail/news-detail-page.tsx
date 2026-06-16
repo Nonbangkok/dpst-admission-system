@@ -6,7 +6,6 @@ import { ChevronLeft, ChevronRight, X, Loader2, Newspaper } from "lucide-react";
 import { Navbar } from "@/components/shared/navbar";
 import { ContactFab } from "@/components/shared/contact-fab";
 import { Footer } from "@/components/shared/footer";
-import { PageBanner } from "@/components/shared/page-banner";
 import { getNewsPostById, type NewsPost, type NewsImage } from "@/features/news/actions";
 
 export default function NewsDetailPage({ id }: { id: number }) {
@@ -51,21 +50,15 @@ export default function NewsDetailPage({ id }: { id: number }) {
     <div className="min-h-screen bg-white dark:bg-zinc-950 text-slate-800 dark:text-zinc-200 font-prompt">
       <Navbar />
 
-      <PageBanner
-        title={post?.title ?? "ข่าวสาร"}
-        icon={<Newspaper className="h-6 w-6" />}
-        maxWidth="max-w-3xl"
-      >
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-24">
         <button
           onClick={() => router.push("/news")}
-          className="inline-flex items-center gap-1 text-white/70 hover:text-white text-xs mt-1 transition-colors"
+          className="inline-flex items-center gap-1.5 mb-6 text-sm font-semibold text-slate-500 dark:text-zinc-400 hover:text-[#0b52a7] dark:hover:text-blue-400 transition-colors cursor-pointer"
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <ChevronLeft className="h-4 w-4" />
           กลับหน้าข่าวสารทั้งหมด
         </button>
-      </PageBanner>
 
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-24">
         {loading ? (
           <div className="flex justify-center py-32">
             <Loader2 className="h-7 w-7 animate-spin text-[#0b52a7]" />

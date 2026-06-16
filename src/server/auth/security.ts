@@ -3,7 +3,11 @@ import { auditLogs, loginAttempts } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getAdminSession } from "./admin-session";
-import { pbkdf2Sync, randomBytes } from "crypto";
+import { pbkdf2Sync, randomBytes, timingSafeEqual, createHash } from "crypto";
+
+const PBKDF2_ITERATIONS = 210000; // OWASP-recommended minimum for PBKDF2-HMAC-SHA512
+const PBKDF2_KEYLEN = 64;
+const LEGACY_ITERATIONS = 10000; // backward-compat for pre-existing "salt:hash" records
 
 /**
  * Gets the client IP address from the request headers.
@@ -130,25 +134,69 @@ export async function resetFailedAttempts(ipAddress: string): Promise<void> {
 }
 
 /**
- * Hashes a password using PBKDF2 with a random salt.
+ * Hashes a password using PBKDF2-HMAC-SHA512 with a random salt.
+ * Format: `pbkdf2$<iterations>$<saltHex>$<hashHex>`
  */
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
-  const hash = pbkdf2Sync(password, salt, 10000, 64, "sha512").toString("hex");
-  return `${salt}:${hash}`;
+  const hash = pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, PBKDF2_KEYLEN, "sha512").toString("hex");
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${salt}$${hash}`;
 }
 
 /**
- * Verifies a password against a stored PBKDF2 hash.
+ * Verifies a password against a stored hash using a constant-time comparison.
+ * Supports the current `pbkdf2$iter$salt$hash` format and the legacy `salt:hash`
+ * format (10k iterations) so pre-existing accounts keep working.
  */
 export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(":");
-  const salt = parts[0];
-  const hash = parts[1];
-  if (!salt || !hash) return false;
-  
-  const verifyHash = pbkdf2Sync(password, salt, 10000, 64, "sha512").toString("hex");
-  return hash === verifyHash;
+  let iterations: number;
+  let salt: string;
+  let hash: string;
+
+  if (storedHash.startsWith("pbkdf2$")) {
+    const [, iterStr, s, h] = storedHash.split("$");
+    iterations = Number.parseInt(iterStr, 10);
+    salt = s;
+    hash = h;
+  } else {
+    // Legacy format: "saltHex:hashHex" produced with 10k iterations
+    const [s, h] = storedHash.split(":");
+    iterations = LEGACY_ITERATIONS;
+    salt = s;
+    hash = h;
+  }
+
+  if (!salt || !hash || !Number.isFinite(iterations) || iterations <= 0) return false;
+
+  const computed = pbkdf2Sync(password, salt, iterations, PBKDF2_KEYLEN, "sha512");
+  let stored: Buffer;
+  try {
+    stored = Buffer.from(hash, "hex");
+  } catch {
+    return false;
+  }
+  if (stored.length !== computed.length) return false;
+  return timingSafeEqual(stored, computed);
+}
+
+/**
+ * Returns true if a stored hash uses an outdated format or a lower iteration
+ * count than the current policy, and should be re-hashed on next login.
+ */
+export function needsPasswordRehash(storedHash: string): boolean {
+  if (!storedHash.startsWith("pbkdf2$")) return true; // legacy "salt:hash" (10k)
+  const iterations = Number.parseInt(storedHash.split("$")[1], 10);
+  return !Number.isFinite(iterations) || iterations < PBKDF2_ITERATIONS;
+}
+
+/**
+ * Constant-time string equality. Hashes both inputs to fixed-length digests so
+ * the comparison time does not leak length or content (use for secrets/PINs).
+ */
+export function safeStrEqual(a: string, b: string): boolean {
+  const ha = createHash("sha256").update(String(a), "utf8").digest();
+  const hb = createHash("sha256").update(String(b), "utf8").digest();
+  return timingSafeEqual(ha, hb);
 }
 
 /**

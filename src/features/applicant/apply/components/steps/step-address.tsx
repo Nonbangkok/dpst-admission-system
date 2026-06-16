@@ -3,7 +3,7 @@
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useApplyForm } from "../../apply-form-context";
-import formStyles from "@/styles/form.module.css";
+import { formStyles } from "../../form-ui";
 import { cn } from "@/lib/utils";
 
 function parseAddressSelection(
