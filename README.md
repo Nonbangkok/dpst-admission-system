@@ -1,91 +1,114 @@
-# ระบบรับสมัครนักเรียนเข้าโครงการ พสวท. สู่ความเป็นเลิศ (ระดับ ม.ปลาย)
-## ศูนย์โรงเรียนเบญจมราชูทิศ (DPST Admission Web System)
+# DPST Admission System for Excellence (High School Level)
+## Benjamarachutit School Center (DPST Admission Web System)
 
-ระบบคอมพิวเตอร์และการลงทะเบียนออนไลน์สำหรับรับสมัครนักเรียนเข้าโครงการ พสวท. สู่ความเป็นเลิศ โดยมีการตรวจสอบสิทธิ์และคำนวณเกรดเฉลี่ยถ่วงน้ำหนักโดยอัตโนมัติ พร้อมทั้งมีกระบวนการตรวจสอบและยืนยันข้อมูลโดยเจ้าหน้าที่ (Human-in-the-Loop Validation)
-
----
-
-## 🛠️ เทคโนโลยีที่ใช้งาน (Tech Stack)
-
-- **เฟรมเวิร์ก:** Next.js (App Router, React 19)
-- **การจัดแต่งสไตล์:** Shadcn UI + Tailwind CSS (ดีไซน์คอมโพเนนต์พื้นฐาน) และ CSS Modules (สำหรับเลย์เอาต์พิเศษ)
-- **ฐานข้อมูล:** PostgreSQL (เชื่อมต่อแบบ Localhost บน Linux VPS)
-- **ORM:** Drizzle ORM
-- **การตรวจสอบข้อมูล:** Zod
-- **การทดสอบ:** Vitest (Unit Test) และ Playwright (E2E Test)
-- **เครื่องมือจัดการคะแนน:** ExcelJS (สำหรับอ่าน/เขียนไฟล์คะแนนสอบรอบแรกและข้อมูลอันดับ)
+An online registration and management system for the Promotion of Science and Technology Talents Project (DPST) Excellence Program at the High School Level, designated for the Benjamarachutit School Center. Built with modern web technologies focusing on correctness, data safety, and high stability.
 
 ---
 
-## 🚀 การเริ่มต้นพัฒนาและใช้งานระบบภายในเครื่อง (Local Development)
+## ✨ Key Features
 
-### 1. การจัดเตรียมฐานข้อมูลผ่าน Docker
-ระบบใช้ฐานข้อมูล PostgreSQL ในการจำลองสภาพแวดล้อมการพัฒนาเพื่อให้สอดคล้องกับ Linux VPS จริง สามารถรันฐานข้อมูลผ่าน Docker Compose ได้ดังนี้:
+- **Online Registration:** Intuitive applicant form submission and document uploads with a fully responsive layout.
+- **Eligibility Checker:** Automated applicant eligibility validation based on first-round exam results and prerequisite criteria.
+- **GPA Calculation & Verification:** Automated calculation and structured validation of 5-semester weighted GPA (GPAC).
+- **Human-in-the-Loop Validation:** An admin verification workflow allowing coordinators to review and approve submitted documents to ensure 100% data integrity.
+- **Dynamic Registration Countdown:** A real-time countdown timer reflecting the registration deadline on the applicant portal.
+- **Excel Data Management:** Native import/export of first-round candidate scores and ranking data using ExcelJS.
+
+---
+
+## 🛠️ Tech Stack
+
+- **Frontend & Backend Framework:** [Next.js](https://nextjs.org/) (App Router, React 19)
+- **Styling & UI Components:** [Shadcn UI](https://ui.shadcn.com/) + [Tailwind CSS](https://tailwindcss.com/) & CSS Modules (for custom layouts)
+- **Database:** [PostgreSQL](https://www.postgresql.org/) (Local Docker container or hosted VPS instance)
+- **Object-Relational Mapping (ORM):** [Drizzle ORM](https://orm.drizzle.team/)
+- **Data Validation:** [Zod](https://zod.dev/) (for API payloads and form validation)
+- **Testing Suite:** [Vitest](https://vitest.dev/) (Unit Tests) & [Playwright](https://playwright.dev/) (End-to-End Tests)
+- **Excel Processing:** [ExcelJS](https://github.com/exceljs/exceljs)
+
+---
+
+## 🚀 Local Development
+
+### 1. Prerequisites
+- [Node.js](https://nodejs.org/) (v18.x or higher)
+- [Docker](https://www.docker.com/) & Docker Compose (for running local database)
+
+### 2. Database Configuration
+Run a local PostgreSQL instance via Docker Compose:
 
 ```bash
 docker-compose up -d
 ```
 
-*หมายเหตุ: ตั้งค่าเชื่อมต่อฐานข้อมูลและรหัสผ่านไว้ในไฟล์ `.env` หรือ `.env.docker` ตามตัวอย่างในโปรเจกต์ และระวังห้าม Commit ข้อมูลจริงเข้าระบบ*
+> [!IMPORTANT]
+> Copy the `.env.example` file to `.env` and set up your database connection strings and secret keys.
+> **Never commit your `.env` file or actual applicant data files to Git.**
 
-### 2. การติดตั้ง dependencies และรันเซิร์ฟเวอร์
-ติดตั้งแพ็กเกจที่จำเป็นและเปิดใช้งานเครื่องมือการพัฒนา:
-
+### 3. Installation & Starting the Server
 ```bash
-# ติดตั้ง dependencies
+# Install dependencies
 npm install
 
-# รันเซิร์ฟเวอร์ชั่วคราวสำหรับการพัฒนา
+# Start the local development server (with hot reloading)
 npm run dev
 ```
+Open [http://localhost:3000](http://localhost:3000) in your web browser.
 
-เปิดหน้าเว็บผ่านทาง [http://localhost:3000](http://localhost:3000) บนเบราว์เซอร์
+### 4. Database Migrations (Drizzle ORM)
+If you make changes to the database schema, run the following commands to generate and apply migrations:
 
-### 3. การใช้งานฐานข้อมูลร่วมกับ Drizzle
 ```bash
-# สร้างไฟล์ Migration เมื่อมีการเปลี่ยน Schema
+# Generate SQL migration file from current schemas
 npm run db:generate
 
-# ติดตั้ง Schema ลงในฐานข้อมูล
+# Apply migrations to the database
 npm run db:migrate
 ```
 
 ---
 
-## 🧪 การรันชุดทดสอบ (Testing)
+## 🧪 Testing
 
-### 1. การทดสอบหน่วยการคำนวณ (Unit Tests)
-ทดสอบสูตรการปัดเศษทศนิยมและการคำนวณเกรดเฉลี่ยสะสมถ่วงน้ำหนัก 5 ภาคเรียน:
+The repository contains tests covering both core grading logic and end-to-end user behaviors.
 
+### 1. Unit Testing
+Tests GPA formulas, rounding logic, and rank calculation constraints:
 ```bash
-# รัน Unit Tests ทั้งหมด
+# Run all unit tests once
 npm run test:run
 
-# รัน Unit Tests แบบโหมดเฝ้าดูความเปลี่ยนแปลง
+# Run tests in watch mode
 npm run test
 ```
 
-### 2. การทดสอบแบบเสมือนจริงผู้ใช้ (E2E Tests)
-ทดสอบ Flow การสมัครเรียนของนักเรียนและการอนุมัติเอกสารของเจ้าหน้าที่ผ่าน Playwright:
-
+### 2. End-to-End (E2E) Testing
+Simulates candidate registration flows and coordinator verification steps:
 ```bash
+# Run Playwright E2E tests
 npm run test:e2e
 ```
 
 ---
 
-## 📦 การสร้าง Build สำหรับการ Deploy จริง
+## 📦 Production Build & Deployment
 
-เมื่อต้องการ Deploy บน VPS สามารถสร้างชุดโปรแกรมที่มีประสิทธิภาพสูงสุดได้ผ่านคำสั่ง:
+To build the application optimized for production deployment on VPS or container environments:
 
 ```bash
-# ตรวจสอบรูปแบบโค้ด
+# Check code formatting and static analysis
 npm run lint
 
-# สร้างชุดโปรแกรมพร้อมใช้งาน
+# Generate the optimized production build
 npm run build
 
-# เริ่มใช้งานระบบ
+# Start the application server in production mode
 npm run start
 ```
 
+---
+
+## 🔒 Security Guidelines
+
+- Private applicant files and spreadsheets are stored inside the `/data` folder. This directory is included in `.gitignore` to prevent any sensitive candidate data from being leaked to public repositories.
+- All credentials, API tokens, and session keys must be loaded exclusively via environment variables using the `.env` file.
