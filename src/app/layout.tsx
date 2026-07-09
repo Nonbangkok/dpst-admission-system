@@ -23,10 +23,20 @@ const prompt = Prompt({
   display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const SITE_NAME = "DPST Admission — โครงการ พสวท. โรงเรียนเบญจมราชูทิศ";
+const SITE_DESC =
+  "ระบบรับสมัครนักเรียนเข้าโครงการ พสวท. (พัฒนาและส่งเสริมผู้มีความสามารถพิเศษทางวิทยาศาสตร์และเทคโนโลยี) ระดับมัธยมศึกษาตอนปลาย ศูนย์โรงเรียนเบญจมราชูทิศ นครศรีธรรมราช";
+
 export const metadata: Metadata = {
-  metadataBase: new URL("http://localhost:3000"),
-  title: "DPST Admission",
-  description: "ระบบรับสมัครนักเรียนโครงการ พสวท. สู่ความเป็นเลิศ",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_NAME,
+    template: "%s · DPST Admission",
+  },
+  description: SITE_DESC,
+  applicationName: "DPST Admission",
+  keywords: ["พสวท", "DPST", "รับสมัคร", "เบญจมราชูทิศ", "วิทยาศาสตร์", "ทุนการศึกษา"],
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -37,16 +47,26 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "DPST Admission",
-    description: "ระบบรับสมัครนักเรียนโครงการ พสวท. สู่ความเป็นเลิศ",
+    type: "website",
+    locale: "th_TH",
+    siteName: "DPST Admission",
+    title: SITE_NAME,
+    description: SITE_DESC,
+    url: SITE_URL,
     images: [
       {
         url: "/dpst-OG.png",
         width: 1200,
         height: 630,
-        alt: "DPST Admission Banner",
+        alt: "DPST Admission — ระบบรับสมัครโครงการ พสวท.",
       },
     ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_NAME,
+    description: SITE_DESC,
+    images: ["/dpst-OG.png"],
   },
 };
 

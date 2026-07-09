@@ -29,6 +29,7 @@ import {
   saveDraftToStorage,
   clearDraftFromStorage,
   shouldPreferLocalDraft,
+  loadEligibilityDraft,
   type ApplyDraftSnapshot,
 } from "../lib/draft-storage";
 import { buildApplicationSubmitPayload } from "../lib/submit-payload";
@@ -186,13 +187,27 @@ export function useApplyFormController() {
       const preferLocal = shouldPreferLocalDraft(local, server.serverUpdatedAt);
       const merged = mergeWithLocalDraft(server, local, preferLocal);
 
+      // Seed grades/GPAX from the public eligibility pre-check if the applicant
+      // hasn't entered any grades yet, so they don't have to re-type them.
+      let seededGrades = merged.grades;
+      let seededGpax = merged.gpaxInput;
+      if (!isGradesFormFilledDerived(merged.grades) && !merged.gpaxInput) {
+        const elig = loadEligibilityDraft();
+        if (elig) {
+          if (Array.isArray(elig.grades) && isGradesFormFilledDerived(elig.grades)) {
+            seededGrades = elig.grades;
+          }
+          if (elig.gpaxInput) seededGpax = elig.gpaxInput;
+        }
+      }
+
       setNationalIdInput(nationalId);
       setApplicationStatus(app?.status || null);
       setPersonal(merged.personal);
       setContactAddress(merged.contactAddress);
       setSchool(merged.school);
-      setGpaxInput(merged.gpaxInput);
-      setGrades(merged.grades);
+      setGpaxInput(seededGpax);
+      setGrades(seededGrades);
       setAttachmentsList(merged.attachmentsList);
       setPreviewUrls(merged.previewUrls);
       setConsentChecked(options?.consentChecked ?? merged.consentChecked);
@@ -208,8 +223,8 @@ export function useApplyFormController() {
         personal: merged.personal,
         contactAddress: merged.contactAddress,
         school: merged.school,
-        gpaxInput: merged.gpaxInput,
-        grades: merged.grades,
+        gpaxInput: seededGpax,
+        grades: seededGrades,
         consentChecked: options?.consentChecked ?? merged.consentChecked,
         savedAt: new Date().toISOString(),
       });

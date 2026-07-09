@@ -6,11 +6,14 @@ const SETTINGS_FILE = path.join(process.cwd(), "data", "system-settings.json");
 export interface SystemSettings {
   isRegistrationClosed: boolean;
   isRanked: boolean;
+  /** ISO date-time of the application deadline (used by the countdown). Optional. */
+  registrationCloseAt?: string | null;
 }
 
 const DEFAULT_SETTINGS: SystemSettings = {
   isRegistrationClosed: false,
   isRanked: false,
+  registrationCloseAt: null,
 };
 
 /**
@@ -26,6 +29,7 @@ export function getSystemSettings(): SystemSettings {
     return {
       isRegistrationClosed: !!parsed.isRegistrationClosed,
       isRanked: !!parsed.isRanked,
+      registrationCloseAt: parsed.registrationCloseAt ?? null,
     };
   } catch (error) {
     console.error("Error reading system settings:", error);

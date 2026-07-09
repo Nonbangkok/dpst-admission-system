@@ -28,9 +28,6 @@ export function WorkflowGuide() {
           ))}
         </ul>
       </div>
-      <div className="text-[10px] text-blue-200/60 font-semibold mt-6 pt-4 border-t border-white/10">
-        ความคุ้มครองข้อมูลส่วนบุคคล (PDPA Compliance) มีผลบังคับใช้
-      </div>
     </div>
   );
 }

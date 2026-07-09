@@ -5,8 +5,13 @@ import { Navbar } from "@/components/shared/navbar";
 import { ContactFab } from "@/components/shared/contact-fab";
 import { Footer } from "@/components/shared/footer";
 import { PageBanner } from "@/components/shared/page-banner";
+import { getSystemSettings } from "@/lib/system-settings";
+import { RegistrationCountdown } from "./registration-countdown";
 
 export default function PortalHomePage() {
+  const settings = getSystemSettings();
+  const deadline = settings.registrationCloseAt ?? process.env.REGISTRATION_DEADLINE ?? null;
+
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950 font-prompt text-slate-800 dark:text-zinc-200">
       <Navbar />
@@ -17,6 +22,8 @@ export default function PortalHomePage() {
       />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
+
+        <RegistrationCountdown deadline={deadline} closed={settings.isRegistrationClosed} />
 
         {/* Welcome notice */}
         <div className="flex gap-4 items-start border border-[#0b52a7]/20 dark:border-blue-800/30 border-l-4 border-l-[#0b52a7] bg-[#0b52a7]/[0.03] dark:bg-blue-950/10 p-5">
@@ -124,6 +131,29 @@ export default function PortalHomePage() {
           </div>
 
         </div>
+
+        {/* Eligibility pre-check CTA */}
+        <section className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 border-l-4 border-l-yellow-400 shadow-sm p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 bg-[#0b52a7] flex items-center justify-center text-white shrink-0">
+              <ClipboardCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-slate-900 dark:text-white">ตรวจสอบคุณสมบัติเบื้องต้น</h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 max-w-xl leading-relaxed">
+                กรอกผลการเรียนรายวิชาพื้นฐาน 5 ภาคเรียน เพื่อประเมินว่าผ่านเกณฑ์ขั้นต่ำหรือไม่ ก่อนเริ่มกรอกใบสมัครจริง
+                — ระบบจะบันทึกข้อมูลไว้ให้นำไปใช้ต่อในใบสมัครได้เลย
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/eligibility"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 border-2 border-[#0b52a7] text-[#0b52a7] dark:text-blue-400 dark:border-blue-600 font-bold text-sm hover:bg-[#0b52a7] hover:text-white transition-colors shrink-0"
+          >
+            ตรวจสอบคุณสมบัติ
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </section>
       </main>
 
       <Footer />

@@ -33,8 +33,42 @@ export async function toggleRegistrationClosedAction() {
   revalidatePath("/admin/workflow");
   revalidatePath("/");
   revalidatePath("/apply");
-  
+
   return { success: true, settings };
+}
+
+/**
+ * Sets (or clears) the application deadline used by the /admission countdown.
+ * `deadlineIso` should be a UTC ISO string, or null/"" to clear.
+ */
+export async function updateRegistrationDeadlineAction(deadlineIso: string | null) {
+  const session = await getAdminSession();
+  if (!session) {
+    throw new Error("Unauthorized access.");
+  }
+
+  let value: string | null = null;
+  if (deadlineIso && deadlineIso.trim()) {
+    const d = new Date(deadlineIso);
+    if (Number.isNaN(d.getTime())) {
+      return { success: false, error: "รูปแบบวันที่ไม่ถูกต้อง" };
+    }
+    value = d.toISOString();
+  }
+
+  const settings = getSystemSettings();
+  settings.registrationCloseAt = value;
+  saveSystemSettings(settings);
+
+  await recordAuditLog(
+    "UPDATE_DEADLINE",
+    value ? `ตั้งวันปิดรับสมัครเป็น ${value}` : "ล้างวันปิดรับสมัคร"
+  );
+
+  revalidatePath("/admin/settings");
+  revalidatePath("/admission");
+
+  return { success: true, registrationCloseAt: value };
 }
 
 /**

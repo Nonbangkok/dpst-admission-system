@@ -22,7 +22,7 @@ export default function ContactPage() {
 
       <PageBanner
         title="ติดต่อสอบถามข้อมูล"
-        subtitle="ศูนย์โครงการ พสวท. โรงเรียนเบญจมราชูทิศ · นครศรีธรรมราช"
+        subtitle="ติดต่อสอบถามข้อมูลโครงการ พสวท. โรงเรียนเบญจมราชูทิศ"
       />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">

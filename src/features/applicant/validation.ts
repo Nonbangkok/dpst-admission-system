@@ -98,6 +98,38 @@ export interface CalculatedGpas {
   errors: string[];
 }
 
+/** Minimum GPA requirements — single source of truth for the apply flow and the pre-check. */
+export const GPA_THRESHOLDS = {
+  gpax: 3.0,
+  math: 3.0,
+  science: 3.0,
+  english: 2.75,
+} as const;
+
+export type GpaCheckItem = {
+  key: "gpax" | "math" | "science" | "english";
+  label: string;
+  value: number;
+  min: number;
+  pass: boolean;
+};
+
+/** Checks a set of GPAs against the minimum requirements (used by the eligibility pre-check). */
+export function verifyGpaThresholds(gpas: {
+  gpax: number;
+  mathGpa: number;
+  scienceGpa: number;
+  englishGpa: number;
+}): { items: GpaCheckItem[]; isEligible: boolean } {
+  const items: GpaCheckItem[] = [
+    { key: "gpax", label: "เกรดเฉลี่ยสะสมรวม (GPAX)", value: gpas.gpax, min: GPA_THRESHOLDS.gpax, pass: gpas.gpax >= GPA_THRESHOLDS.gpax },
+    { key: "math", label: "เฉลี่ยวิชาคณิตศาสตร์พื้นฐาน", value: gpas.mathGpa, min: GPA_THRESHOLDS.math, pass: gpas.mathGpa >= GPA_THRESHOLDS.math },
+    { key: "science", label: "เฉลี่ยวิชาวิทยาศาสตร์พื้นฐาน", value: gpas.scienceGpa, min: GPA_THRESHOLDS.science, pass: gpas.scienceGpa >= GPA_THRESHOLDS.science },
+    { key: "english", label: "เฉลี่ยวิชาภาษาอังกฤษพื้นฐาน", value: gpas.englishGpa, min: GPA_THRESHOLDS.english, pass: gpas.englishGpa >= GPA_THRESHOLDS.english },
+  ];
+  return { items, isEligible: items.every((i) => i.pass) };
+}
+
 export function calculateAndVerifyGpas(
   gpaxInput: number,
   grades: CourseGradeInput[]
@@ -113,16 +145,16 @@ export function calculateAndVerifyGpas(
   const errors: string[] = [];
 
   // Minimum GPA requirement checks
-  if (gpaxInput < 3.00) {
+  if (gpaxInput < GPA_THRESHOLDS.gpax) {
     errors.push(`เกรดเฉลี่ยสะสมรวม (GPAX) ต้องไม่ต่ำกว่า 3.00 (ได้ ${gpaxInput.toFixed(2)})`);
   }
-  if (mathGpa < 3.00) {
+  if (mathGpa < GPA_THRESHOLDS.math) {
     errors.push(`เกรดเฉลี่ยสะสมวิชาคณิตศาสตร์พื้นฐาน 5 เทอม ต้องไม่ต่ำกว่า 3.00 (ได้ ${mathGpa.toFixed(2)})`);
   }
-  if (scienceGpa < 3.00) {
+  if (scienceGpa < GPA_THRESHOLDS.science) {
     errors.push(`เกรดเฉลี่ยสะสมวิชาวิทยาศาสตร์พื้นฐาน 5 เทอม ต้องไม่ต่ำกว่า 3.00 (ได้ ${scienceGpa.toFixed(2)})`);
   }
-  if (englishGpa < 2.75) {
+  if (englishGpa < GPA_THRESHOLDS.english) {
     errors.push(`เกรดเฉลี่ยสะสมวิชาภาษาอังกฤษพื้นฐาน 5 เทอม ต้องไม่ต่ำกว่า 2.75 (ได้ ${englishGpa.toFixed(2)})`);
   }
 

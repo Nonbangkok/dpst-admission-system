@@ -9,6 +9,7 @@ import {
   FileCheck,
   Upload,
   Settings2,
+  CalendarClock,
   LogOut,
   Menu,
   X,
@@ -60,6 +61,13 @@ export default function AdminSidebar({ username }: AdminSidebarProps) {
       href: "/admin/workflow",
       icon: Settings2,
       desc: "ปิดรับสมัคร & ประมวลผล",
+      exact: false,
+    },
+    {
+      name: "ตั้งค่าการรับสมัคร",
+      href: "/admin/settings",
+      icon: CalendarClock,
+      desc: "กำหนดวันปิดรับสมัคร",
       exact: false,
     },
   ];

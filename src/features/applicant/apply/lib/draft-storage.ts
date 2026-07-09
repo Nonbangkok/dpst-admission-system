@@ -51,6 +51,48 @@ export function clearDraftFromStorage(nationalId: string): void {
   }
 }
 
+// ===== Public eligibility pre-check draft (not tied to a national ID) =====
+
+const ELIGIBILITY_KEY = "dpst_eligibility_draft";
+
+export type EligibilityDraft = {
+  gpaxInput: string;
+  grades: GradeRow[];
+  savedAt: string;
+};
+
+export function saveEligibilityDraft(draft: { gpaxInput: string; grades: GradeRow[] }): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(
+      ELIGIBILITY_KEY,
+      JSON.stringify({ ...draft, savedAt: new Date().toISOString() })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export function loadEligibilityDraft(): EligibilityDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(ELIGIBILITY_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as EligibilityDraft;
+  } catch {
+    return null;
+  }
+}
+
+export function clearEligibilityDraft(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(ELIGIBILITY_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 /** Prefer local draft when it is newer than server updatedAt */
 export function shouldPreferLocalDraft(
   localDraft: ApplyDraftSnapshot | null,
