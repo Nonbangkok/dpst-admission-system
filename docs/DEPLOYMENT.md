@@ -18,7 +18,7 @@
 | `MIGRATION_DATABASE_URL` | ✔ (ตอน migrate) | role เจ้าของตาราง ใช้กับ `npm run db:migrate` และสคริปต์สำรองข้อมูลเท่านั้น |
 | `UPLOAD_ROOT` | ✔ | โฟลเดอร์เก็บไฟล์ที่ผู้สมัครอัปโหลด ควรอยู่นอกโฟลเดอร์โปรเจกต์ เช่น `/var/lib/dpst-admission/uploads` |
 | `SESSION_SECRET` | ✔ | คีย์เข้ารหัสคุกกี้ อย่างน้อย 32 ตัวอักษร สร้างด้วย `openssl rand -base64 48` |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | ✔ | บัญชีผู้ดูแลระบบ (รหัสผ่านอย่างน้อย 8 ตัวอักษร ควรยาวและสุ่ม) ระบบจะไม่เริ่มทำงานถ้าไม่ได้ตั้งค่า |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | ✔ | บัญชีผู้ดูแลระบบ (รหัสผ่านอย่างน้อย 16 ตัวอักษร ต้องสุ่มจริง เช่น `openssl rand -base64 24` เพราะระบบจำกัดการเดารหัสแค่ต่อ IP) ระบบจะไม่เริ่มทำงานถ้าไม่ได้ตั้งค่า |
 | `ADMIN_SESSION_VERSION` | | เปลี่ยนค่าเมื่อต้องการบังคับให้ผู้ดูแลทุกเครื่องออกจากระบบ |
 | `NEXT_PUBLIC_SITE_URL` | แนะนำ | URL จริงของเว็บไซต์ เช่น `https://dpst.example.ac.th` ใช้ใน sitemap, robots และ Open Graph (ต้องตั้งก่อน `npm run build`) |
 | `NEXT_PUBLIC_APP_NAME` | | ชื่อแอป (ค่าเริ่มต้น `DPST Admission`) |

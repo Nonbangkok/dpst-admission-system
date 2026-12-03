@@ -27,8 +27,6 @@ import {
 } from "@/server/auth/security";
 import { getErrorMessage } from "@/server/error-message";
 
-const ADMIN_GLOBAL_ATTEMPT_KEY = "admin";
-
 /**
  * Validates admin credentials and sets encrypted admin session cookie.
  * Artificially delays failure response to mitigate automated brute force timing attacks.
@@ -46,12 +44,10 @@ export async function adminLoginAction(prevState: unknown, formData: FormData) {
 
   let attempts: number;
   try {
-    // Brute force protection: every try is counted before the password is checked, per IP
-    // and across all IPs (a rotating-IP attacker hits the global limit instead)
-    ({ attempts } = await consumeLoginAttempt([
-      { key: attemptKey, limit: 5 },
-      { key: ADMIN_GLOBAL_ATTEMPT_KEY, limit: 30 },
-    ]));
+    // Brute force protection: every try is counted before the password is checked, per IP.
+    // No limit across all IPs: with a single admin account, anyone could use it to lock
+    // staff out. A long random ADMIN_PASSWORD (min 16, see env.ts) covers rotating IPs.
+    ({ attempts } = await consumeLoginAttempt([{ key: attemptKey, limit: 5 }]));
   } catch (rateLimitError: unknown) {
     const errorMsg = rateLimitError instanceof Error ? rateLimitError.message : "เกิดข้อผิดพลาดในการตรวจสอบสิทธิ์";
     return { success: false, error: errorMsg };
@@ -73,7 +69,6 @@ export async function adminLoginAction(prevState: unknown, formData: FormData) {
   }
 
   await resetFailedAttempts(attemptKey);
-  await resetFailedAttempts(ADMIN_GLOBAL_ATTEMPT_KEY);
 
   // Issue secure HTTP-Only admin session cookie
   await setAdminSession({ username, role: "admin" });

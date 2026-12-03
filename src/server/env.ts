@@ -8,7 +8,9 @@ const envSchema = z.object({
   // No defaults: the app must fail to boot if admin credentials are unset,
   // rather than silently running with well-known default credentials.
   ADMIN_USERNAME: z.string().min(4),
-  ADMIN_PASSWORD: z.string().min(8),
+  // Admin login is limited per IP only (a global limit would let anyone lock staff out),
+  // so the password must be long enough that guessing from many IPs is hopeless.
+  ADMIN_PASSWORD: z.string().min(16),
 });
 
 export const env = envSchema.parse({
