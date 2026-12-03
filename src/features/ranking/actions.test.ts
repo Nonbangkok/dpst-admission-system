@@ -86,7 +86,6 @@ import {
 import { escapeExcelFormula } from "./utils";
 import * as dbModule from "@/db";
 const queryResult = (dbModule as unknown as { queryResult: { data: QueryRow[] } }).queryResult;
-import type { RankedApplicantRecord } from "./types";
 
 describe("Ranking Administrative Actions", () => {
   beforeEach(() => {
@@ -214,7 +213,7 @@ describe("Ranking Administrative Actions", () => {
           gpax: "3.80",
           examMathScore: "45.00",
           examScienceScore: "48.00",
-        } as unknown as RankedApplicantRecord
+        },
       ];
 
       const res = await exportRankedExcelAction();
