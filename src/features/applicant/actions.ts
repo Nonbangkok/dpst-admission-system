@@ -28,10 +28,12 @@ import {
 } from "@/server/auth/security";
 import { sendResetPinEmail } from "@/server/utils/email";
 import { checkInMemoryRateLimit } from "@/server/rate-limit";
+import { getErrorMessage } from "@/server/error-message";
 
 function parseDatabaseError(error: unknown, defaultMessage: string): string {
   if (error instanceof Error) {
-    const errMsg = error.message || "";
+    // Drizzle puts the SQL text in `message`; the database's own message is in `cause`
+    const errMsg = (error.cause instanceof Error ? error.cause.message : error.message) || "";
     
     // 1. Unique Constraints
     if (errMsg.includes("applications_announcement_order_unique") || errMsg.includes("announcement_order")) {
@@ -80,7 +82,7 @@ function parseDatabaseError(error: unknown, defaultMessage: string): string {
       return "การเชื่อมต่อฐานข้อมูลขัดข้องหรือหมดเวลาชั่วคราว กรุณาเว้นช่วงเวลาสักครู่แล้วลองกดส่งข้อมูลใหม่อีกครั้ง";
     }
     
-    return errMsg;
+    return getErrorMessage(error, defaultMessage);
   }
   return defaultMessage;
 }
@@ -115,6 +117,21 @@ function mapApplicationForClient(app: {
       grade: parseFloat(g.grade),
     })),
   };
+}
+
+/**
+ * Throws if this applicant is blocked after repeated wrong passwords or PINs, and returns
+ * the key to count attempts on. Keyed per applicant and IP, so one student's mistakes
+ * don't block a whole school; the looser IP limit stops guessing across many accounts.
+ */
+async function checkApplicantRateLimit(nationalId: string): Promise<string> {
+  const ipAddress = await getClientIp();
+  if (!checkInMemoryRateLimit(`auth:${ipAddress}`, 300, 15 * 60 * 1000)) {
+    throw new Error("มีการเข้าสู่ระบบจากเครือข่ายนี้มากเกินไป กรุณาลองใหม่ในอีก 15 นาที");
+  }
+  const attemptKey = `${nationalId.slice(0, 13)}@${ipAddress}`;
+  await checkRateLimit(attemptKey);
+  return attemptKey;
 }
 
 async function isRegistrationClosedFor(nationalId: string) {
@@ -169,9 +186,9 @@ export async function loginApplicant(nationalId: string, password?: string) {
   }
 
   // 1. Rate Limiting Check
-  const ipAddress = await getClientIp();
+  let attemptKey: string;
   try {
-    await checkRateLimit(ipAddress);
+    attemptKey = await checkApplicantRateLimit(nationalId);
   } catch (error: unknown) {
     return {
       success: false,
@@ -214,11 +231,11 @@ export async function loginApplicant(nationalId: string, password?: string) {
 
   const isPasswordValid = verifyPassword(password, existingApp.passwordHash);
   if (!isPasswordValid) {
-    const { blockedUntil } = await incrementFailedAttempts(ipAddress);
+    const { blockedUntil } = await incrementFailedAttempts(attemptKey);
     if (blockedUntil) {
       return {
         success: false,
-        error: "คุณกรอกรหัสผ่านผิดเกินกำหนด ระบบระงับการใช้งาน IP ของคุณชั่วคราวเป็นเวลา 15 นาที",
+        error: "คุณกรอกรหัสผ่านผิดเกินกำหนด ระบบระงับการเข้าสู่ระบบของคุณชั่วคราวเป็นเวลา 15 นาที",
       };
     }
     return {
@@ -228,7 +245,7 @@ export async function loginApplicant(nationalId: string, password?: string) {
   }
 
   // Success: reset attempts and set session
-  await resetFailedAttempts(ipAddress);
+  await resetFailedAttempts(attemptKey);
   await setSession({ nationalId });
 
   // Opportunistically upgrade legacy / low-iteration password hashes.
@@ -361,10 +378,10 @@ export async function requestPasswordResetPin(nationalId: string, email: string)
     };
   }
 
-  // Throttle: an IP already blocked for abusive attempts cannot keep requesting PINs.
+  // Throttle: an applicant blocked for wrong attempts cannot keep requesting PINs.
   const ipAddress = await getClientIp();
   try {
-    await checkRateLimit(ipAddress);
+    await checkApplicantRateLimit(nationalId);
   } catch (error: unknown) {
     return {
       success: false,
@@ -442,10 +459,10 @@ export async function verifyResetPin(input: {
     };
   }
 
-  // Brute-force protection: block the IP after repeated wrong PIN attempts.
-  const ipAddress = await getClientIp();
+  // Brute-force protection: block after repeated wrong PIN attempts.
+  let attemptKey: string;
   try {
-    await checkRateLimit(ipAddress);
+    attemptKey = await checkApplicantRateLimit(input.nationalId);
   } catch (error: unknown) {
     return {
       success: false,
@@ -458,7 +475,7 @@ export async function verifyResetPin(input: {
   });
 
   if (!app || !app.resetPin || !app.resetPinExpiresAt) {
-    await incrementFailedAttempts(ipAddress);
+    await incrementFailedAttempts(attemptKey);
     return {
       success: false,
       error: "รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่",
@@ -474,14 +491,14 @@ export async function verifyResetPin(input: {
   }
 
   if (!verifyPassword(input.pin, app.resetPin)) {
-    await incrementFailedAttempts(ipAddress);
+    await incrementFailedAttempts(attemptKey);
     return {
       success: false,
       error: "รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง",
     };
   }
 
-  await resetFailedAttempts(ipAddress);
+  await resetFailedAttempts(attemptKey);
   return {
     success: true,
   };
@@ -509,10 +526,10 @@ export async function resetPasswordWithPin(input: {
     };
   }
 
-  // Brute-force protection: block the IP after repeated wrong PIN attempts.
-  const ipAddress = await getClientIp();
+  // Brute-force protection: block after repeated wrong PIN attempts.
+  let attemptKey: string;
   try {
-    await checkRateLimit(ipAddress);
+    attemptKey = await checkApplicantRateLimit(input.nationalId);
   } catch (error: unknown) {
     return {
       success: false,
@@ -525,7 +542,7 @@ export async function resetPasswordWithPin(input: {
   });
 
   if (!app || !app.resetPin || !app.resetPinExpiresAt) {
-    await incrementFailedAttempts(ipAddress);
+    await incrementFailedAttempts(attemptKey);
     return {
       success: false,
       error: "รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่",
@@ -541,14 +558,14 @@ export async function resetPasswordWithPin(input: {
   }
 
   if (!verifyPassword(input.pin, app.resetPin)) {
-    await incrementFailedAttempts(ipAddress);
+    await incrementFailedAttempts(attemptKey);
     return {
       success: false,
       error: "รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง",
     };
   }
 
-  await resetFailedAttempts(ipAddress);
+  await resetFailedAttempts(attemptKey);
   const hashedPassword = hashPassword(input.password);
 
   await db
@@ -652,10 +669,13 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
       return { success: false, error: "ใบสมัครถูกล็อกแล้ว ไม่สามารถบันทึกแบบร่างได้" };
     }
 
+    // Once submitted, data may only change through a new submission that staff review.
+    // Unsent edits stay in the applicant's browser.
+    if (app.status !== "draft") {
+      return { success: true, savedAt: null };
+    }
+
     const patch: Record<string, unknown> = {
-      status: app.status === "submitted" || app.status === "approved" || app.status === "rejected"
-        ? app.status
-        : "draft",
       updatedAt: new Date(),
     };
 
@@ -703,7 +723,8 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
 
     if (input.grades && input.grades.length > 0) {
       const gradeValues = input.grades
-        .filter((g) => (g.courseCode || "").trim() !== "")
+        // Blank credits or grades are left out: storing them as 0 would look like a real grade
+        .filter((g) => (g.courseCode || "").trim() !== "" && g.credit !== "" && g.credit != null && g.grade !== "" && g.grade != null)
         .map((g) => {
           const courseCode = (g.courseCode || "").trim().toUpperCase();
           const firstChar = courseCode.charAt(0);
@@ -726,15 +747,15 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
             semester: typeof g.semester === "string" ? parseInt(g.semester, 10) : g.semester,
             courseCode,
             courseName,
-            credit: String(g.credit !== "" && g.credit != null ? g.credit : 0),
-            grade: String(g.grade !== "" && g.grade != null ? g.grade : 0),
+            credit: String(g.credit),
+            grade: String(g.grade),
           };
         });
 
-      if (gradeValues.length > 0) {
-        await db.delete(courseGrades).where(eq(courseGrades.applicationId, app.id));
-        await db.insert(courseGrades).values(gradeValues);
-      }
+      await db.transaction(async (tx) => {
+        await tx.delete(courseGrades).where(eq(courseGrades.applicationId, app.id));
+        if (gradeValues.length > 0) await tx.insert(courseGrades).values(gradeValues);
+      });
     }
 
     await refreshSession({ nationalId: session.nationalId });

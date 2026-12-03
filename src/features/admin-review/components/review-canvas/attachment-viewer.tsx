@@ -55,18 +55,14 @@ export function AttachmentViewer({ attachments }: AttachmentViewerProps) {
       const da = DOC_ORDER[a.documentType] ?? 99;
       const db = DOC_ORDER[b.documentType] ?? 99;
       if (da !== db) return da - db;
-      return a.id - b.id; // upload order → ปพ.1 front before back
+      return Number(a.isTranscriptBack) - Number(b.isTranscriptBack);
     });
 
-    const transcripts = sorted.filter((a) => a.documentType === "transcript");
     return sorted.map((att) => {
       let label: string;
       if (att.documentType === "photo") label = "รูปถ่ายนักเรียน";
       else if (att.documentType === "id_card") label = "บัตรประชาชน";
-      else {
-        const n = transcripts.indexOf(att) + 1;
-        label = n === 1 ? "ปพ.1 หน้าแรก" : n === 2 ? "ปพ.1 หน้าหลัง" : `ปพ.1 หน้า ${n}`;
-      }
+      else label = att.isTranscriptBack ? "ปพ.1 หน้าหลัง" : "ปพ.1 หน้าแรก";
       return { att, label };
     });
   }, [attachments]);

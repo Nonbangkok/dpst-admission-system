@@ -29,6 +29,7 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
     const documentType = formData.get("documentType") as string | null;
+    const isTranscriptBack = documentType === "transcript" && formData.get("isTranscriptBack") === "true";
     const replaceIdStr = formData.get("replaceId") as string | null;
 
     if (!file || !documentType) {
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
           title: "",
           firstName: "",
           lastName: "",
-          announcementOrder: 0,
+          announcementOrder: null,
           phone: "",
           guardianPhone: "",
           addressNo: "",
@@ -105,12 +106,13 @@ export async function POST(request: Request) {
     // Handle replacement logic
     let replaceId = replaceIdStr ? parseInt(replaceIdStr, 10) : null;
     
-    // For single-instance files (photo, id_card), we auto-replace any existing one
-    if (!replaceId && (documentType === "photo" || documentType === "id_card")) {
+    // Each document (and each side of the transcript) has one file: auto-replace any existing one
+    if (!replaceId) {
       const existing = await db.query.attachments.findFirst({
         where: and(
           eq(attachments.applicationId, app.id),
-          eq(attachments.documentType, documentType)
+          eq(attachments.documentType, documentType),
+          eq(attachments.isTranscriptBack, isTranscriptBack)
         ),
       });
       if (existing) {
@@ -159,12 +161,21 @@ export async function POST(request: Request) {
       .values({
         applicationId: app.id,
         documentType,
+        isTranscriptBack,
         originalName: file.name,
         storedName: storedName,
         mimeType: file.type,
         fileSize: file.size,
       })
       .returning();
+
+    // A changed document must be reviewed again
+    if (app.status === "approved") {
+      await db
+        .update(applications)
+        .set({ status: "submitted", submittedAt: new Date() })
+        .where(eq(applications.id, app.id));
+    }
 
     return NextResponse.json({
       success: true,

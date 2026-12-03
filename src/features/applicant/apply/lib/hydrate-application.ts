@@ -31,6 +31,7 @@ export type ApplicationPayload = {
   attachments?: Array<{
     id: number;
     documentType: string;
+    isTranscriptBack?: boolean;
     originalName?: string;
     storedName?: string;
     mimeType?: string;
@@ -48,6 +49,15 @@ export type HydratedFormState = {
   previewUrls: Record<string, string>;
   serverUpdatedAt: string | null;
 };
+
+/** Drafts only store completed courses, so put back the blank rows still to be filled in. */
+function addMissingCourses(grades: GradeRow[]): GradeRow[] {
+  const missing = DEFAULT_COURSES.filter(
+    (course) =>
+      !grades.some((g) => g.semester === course.semester && g.subjectGroup === course.subjectGroup)
+  );
+  return [...grades, ...missing];
+}
 
 export function hydrateFromApplication(app: ApplicationPayload | null): HydratedFormState {
   if (!app) {
@@ -83,8 +93,8 @@ export function hydrateFromApplication(app: ApplicationPayload | null): Hydrated
   const attachments = app.attachments ?? [];
   const photo = attachments.find((a) => a.documentType === "photo");
   const transcripts = attachments.filter((a) => a.documentType === "transcript");
-  const transcriptFront = transcripts[0];
-  const transcriptBack = transcripts[1];
+  const transcriptFront = transcripts.find((a) => !a.isTranscriptBack);
+  const transcriptBack = transcripts.find((a) => a.isTranscriptBack);
   const idCard = attachments.find((a) => a.documentType === "id_card");
 
   const previewUrls: Record<string, string> = {};
@@ -120,7 +130,7 @@ export function hydrateFromApplication(app: ApplicationPayload | null): Hydrated
       schoolProvince: app.schoolProvince || "",
     },
     gpaxInput: app.gpax ? parseFloat(String(app.gpax)).toFixed(2) : "",
-    grades: app.grades && app.grades.length > 0 ? app.grades : DEFAULT_COURSES,
+    grades: addMissingCourses(app.grades ?? []),
     attachmentsList: {
       photo: photo || null,
       transcriptFront: transcriptFront || null,

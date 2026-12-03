@@ -19,25 +19,11 @@ function readErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-function downloadTemplateCsv(): void {
-  const headers = ["เลขประจำตัวสอบ", "ลำดับประกาศ", "คะแนนคณิตศาสตร์", "คะแนนวิทยาศาสตร์"];
-  const rows = [
-    ["EX69001", "1", "85.50", "78.00"],
-    ["EX69002", "2", "74.00", "88.50"],
-    ["EX69003", "3", "92.00", "91.00"],
-  ];
-
-  const csvContent = `\uFEFF${[headers.join(","), ...rows.map((row) => row.join(","))].join("\n")}`;
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-
+function downloadTemplateFile(): void {
   const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute("download", "dpst_exam_scores_template.csv");
-  document.body.appendChild(link);
+  link.href = "/data/dpst_exam_scores_template.xlsx";
+  link.download = "dpst_exam_scores_template.xlsx";
   link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
 }
 
 export type ExcelImportController = {
@@ -201,6 +187,6 @@ export function useExcelImportController(): ExcelImportController {
     handleFileInputChange,
     handleCommitScores,
     resetSelectedFile,
-    downloadTemplate: downloadTemplateCsv,
+    downloadTemplate: downloadTemplateFile,
   };
 }

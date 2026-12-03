@@ -6,6 +6,7 @@ import { eq, desc, and, ne } from "drizzle-orm";
 import { NEWS_TYPES } from "./constants";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { recordAuditLog } from "@/server/auth/security";
+import { getErrorMessage } from "@/server/error-message";
 import { revalidatePath } from "next/cache";
 import fs from "fs/promises";
 import path from "path";
@@ -133,7 +134,7 @@ export async function createNewsPost(
     return { success: true, post: result };
   } catch (error) {
     console.error("Error creating news post:", error);
-    return { success: false, error: error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการเผยแพร่ข่าวสาร" };
+    return { success: false, error: getErrorMessage(error, "เกิดข้อผิดพลาดในการเผยแพร่ข่าวสาร") };
   }
 }
 
@@ -223,7 +224,7 @@ export async function updateNewsPost(
     return { success: true };
   } catch (error) {
     console.error("Error updating news post:", error);
-    return { success: false, error: error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการแก้ไขข่าวสาร" };
+    return { success: false, error: getErrorMessage(error, "เกิดข้อผิดพลาดในการแก้ไขข่าวสาร") };
   }
 }
 
@@ -265,6 +266,6 @@ export async function deleteNewsPost(postId: number) {
     return { success: true };
   } catch (error) {
     console.error("Error deleting news post:", error);
-    return { success: false, error: error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการลบข่าวสาร" };
+    return { success: false, error: getErrorMessage(error, "เกิดข้อผิดพลาดในการลบข่าวสาร") };
   }
 }

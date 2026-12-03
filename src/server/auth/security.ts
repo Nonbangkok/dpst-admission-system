@@ -100,7 +100,9 @@ export async function incrementFailedAttempts(ipAddress: string): Promise<{ atte
   let blockedUntil: Date | null = null;
 
   if (record) {
-    attempts = record.attempts + 1;
+    // Old mistakes don't count towards a new block
+    const isRecent = now.getTime() - new Date(record.lastAttemptAt).getTime() < 15 * 60 * 1000;
+    attempts = isRecent ? record.attempts + 1 : 1;
     if (attempts >= 5) {
       blockedUntil = new Date(now.getTime() + 15 * 60 * 1000); // Block for 15 minutes
     }

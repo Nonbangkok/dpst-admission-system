@@ -11,6 +11,7 @@ export interface Grade {
 export interface Attachment {
   id: number;
   documentType: "photo" | "transcript" | "id_card";
+  isTranscriptBack: boolean;
   originalName: string;
   storedName: string;
   mimeType: string;
@@ -43,6 +44,7 @@ export interface Application {
   scienceGpa: string | null;
   englishGpa: string | null;
   rejectionReason: string | null;
+  updatedAt: Date;
   grades: Grade[];
   attachments: Attachment[];
 }

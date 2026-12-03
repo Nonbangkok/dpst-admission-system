@@ -10,6 +10,7 @@ import type { RankedApplicantRecord } from "@/features/ranking/types";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { revalidatePath } from "next/cache";
 import { recordAuditLog } from "@/server/auth/security";
+import { getErrorMessage } from "@/server/error-message";
 import { escapeExcelFormula } from "./utils";
 
 /**
@@ -196,7 +197,7 @@ export async function runRankingAction() {
     return { success: true, count: ranked.length, settings };
   } catch (error: unknown) {
     console.error("Run ranking error:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการประมวลผลจัดอันดับ";
+    const errorMsg = getErrorMessage(error, "เกิดข้อผิดพลาดในการประมวลผลจัดอันดับ");
     return { success: false, error: errorMsg };
   }
 }
@@ -452,7 +453,7 @@ export async function exportRankedExcelAction(): Promise<{ success: boolean; dat
     };
   } catch (error: unknown) {
     console.error("Export Excel error:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการส่งออกไฟล์ Excel";
+    const errorMsg = getErrorMessage(error, "เกิดข้อผิดพลาดในการส่งออกไฟล์ Excel");
     return {
       success: false,
       error: errorMsg,
@@ -484,6 +485,7 @@ export async function resetWorkflowAction() {
         .where(inArray(applications.status, ["ranked", "exported"]));
 
       const settings = {
+        ...getSystemSettings(), // keep the registration deadline
         isRegistrationClosed: false,
         isRanked: false,
       };
@@ -502,7 +504,7 @@ export async function resetWorkflowAction() {
     return { success: true, settings: getSystemSettings() };
   } catch (error: unknown) {
     console.error("Reset workflow error:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการรีเซ็ตสถานะระบบ";
+    const errorMsg = getErrorMessage(error, "เกิดข้อผิดพลาดในการรีเซ็ตสถานะระบบ");
     return { success: false, error: errorMsg };
   }
 }

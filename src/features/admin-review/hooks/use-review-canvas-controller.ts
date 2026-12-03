@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { roundHalfUpToTwoDecimals } from "@/features/ranking/grades";
 import { Application, Grade } from "../types";
 import {
   updateApplicationGradesAction,
@@ -49,8 +50,6 @@ export function useReviewCanvasController(application: Application) {
     let sciCredits = 0;
     let engSum = 0;
     let engCredits = 0;
-    let totalSum = 0;
-    let totalCredits = 0;
 
     grades.forEach((g) => {
       const crVal = parseFloat(g.credit);
@@ -67,18 +66,16 @@ export function useReviewCanvasController(application: Application) {
           engSum += grVal * crVal;
           engCredits += crVal;
         }
-        totalSum += grVal * crVal;
-        totalCredits += crVal;
       }
     });
 
     return {
-      gpax: totalCredits > 0 ? (totalSum / totalCredits).toFixed(2) : "0.00",
-      mathGpa: mathCredits > 0 ? (mathSum / mathCredits).toFixed(2) : "0.00",
-      scienceGpa: sciCredits > 0 ? (sciSum / sciCredits).toFixed(2) : "0.00",
-      englishGpa: engCredits > 0 ? (engSum / engCredits).toFixed(2) : "0.00",
+      gpax: application.gpax ?? "0.00", // from the transcript: covers every subject, not just these
+      mathGpa: mathCredits > 0 ? roundHalfUpToTwoDecimals(mathSum / mathCredits).toFixed(2) : "0.00",
+      scienceGpa: sciCredits > 0 ? roundHalfUpToTwoDecimals(sciSum / sciCredits).toFixed(2) : "0.00",
+      englishGpa: engCredits > 0 ? roundHalfUpToTwoDecimals(engSum / engCredits).toFixed(2) : "0.00",
     };
-  }, [grades]);
+  }, [grades, application.gpax]);
 
   // Handle live inputs edit
   const handleGradeChange = (id: number, field: keyof Grade, value: string) => {
@@ -122,7 +119,7 @@ export function useReviewCanvasController(application: Application) {
       courseName: g.courseName,
     }));
 
-    const result = await updateApplicationGradesAction(application.id, edits, liveAverages);
+    const result = await updateApplicationGradesAction(application.id, edits);
 
     setIsSaving(false);
     if (result.success) {
@@ -143,7 +140,10 @@ export function useReviewCanvasController(application: Application) {
     setActionError(null);
     setActionSuccess(null);
 
-    const result = await approveApplicationAction(application.id);
+    const result = await approveApplicationAction(application.id, {
+      updatedAt: application.updatedAt,
+      attachmentIds: application.attachments.map((a) => a.id),
+    });
 
     setIsApproving(false);
     if (result.success) {

@@ -17,6 +17,11 @@ export interface RankedApplicant extends ApplicantForRanking {
   rank: number;
 }
 
+/** Math + Science exam score, rounded so that equal totals compare as equal (96.03 + 5.02 is 101.05). */
+function getTotalExamScore(applicant: ApplicantForRanking): number {
+  return Math.round((applicant.examMathScore + applicant.examScienceScore) * 100) / 100;
+}
+
 /**
  * Compare two applicants based on DPST's strict tie-breaker hierarchy:
  * 1. Total Exam Score (Math + Science exam score) (Descending)
@@ -31,8 +36,8 @@ export interface RankedApplicant extends ApplicantForRanking {
  */
 export function compareApplicants(a: ApplicantForRanking, b: ApplicantForRanking): number {
   // 1. Total Exam Score (Math + Science exam score) (Descending)
-  const totalA = a.examMathScore + a.examScienceScore;
-  const totalB = b.examMathScore + b.examScienceScore;
+  const totalA = getTotalExamScore(a);
+  const totalB = getTotalExamScore(b);
   if (totalA !== totalB) {
     return totalB - totalA;
   }
@@ -83,7 +88,7 @@ export function rankApplicants(applicants: ApplicantForRanking[]): RankedApplica
   const sorted = [...applicants].sort(compareApplicants);
   return sorted.map((applicant, index) => ({
     ...applicant,
-    totalExamScore: applicant.examMathScore + applicant.examScienceScore,
+    totalExamScore: getTotalExamScore(applicant),
     rank: index + 1,
   }));
 }

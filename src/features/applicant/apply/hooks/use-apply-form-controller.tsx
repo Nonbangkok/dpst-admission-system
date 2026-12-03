@@ -616,6 +616,7 @@ export function useApplyFormController() {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("documentType", docMap[type]);
+    formData.append("isTranscriptBack", String(type === "transcriptBack"));
 
     const oldAttach = attachmentsList[type];
     if (oldAttach) {

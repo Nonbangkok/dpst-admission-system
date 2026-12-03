@@ -4,7 +4,8 @@ import { env } from "@/server/env";
 import { setAdminSession, destroyAdminSession, getAdminSession } from "@/server/auth/admin-session";
 import { db } from "@/db";
 import { applications, courseGrades } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import { calculateWeightedAverage } from "@/features/ranking/grades";
 import { revalidatePath } from "next/cache";
 import {
   getClientIp,
@@ -14,6 +15,7 @@ import {
   recordAuditLog,
   safeStrEqual,
 } from "@/server/auth/security";
+import { getErrorMessage } from "@/server/error-message";
 
 /**
  * Validates admin credentials and sets encrypted admin session cookie.
@@ -27,11 +29,12 @@ export async function adminLoginAction(prevState: unknown, formData: FormData) {
     return { success: false, error: "กรุณากรอกชื่อผู้ใช้และรหัสผ่าน" };
   }
 
-  const ipAddress = await getClientIp();
+  // Counted apart from applicants, who may share the office's IP
+  const attemptKey = `admin@${await getClientIp()}`;
 
   try {
     // Check rate limit / brute force protection
-    await checkRateLimit(ipAddress);
+    await checkRateLimit(attemptKey);
   } catch (rateLimitError: unknown) {
     const errorMsg = rateLimitError instanceof Error ? rateLimitError.message : "เกิดข้อผิดพลาดในการตรวจสอบสิทธิ์";
     return { success: false, error: errorMsg };
@@ -42,7 +45,7 @@ export async function adminLoginAction(prevState: unknown, formData: FormData) {
   const validUsername = safeStrEqual(username, env.ADMIN_USERNAME);
   const validPassword = safeStrEqual(password, env.ADMIN_PASSWORD);
   if (!validUsername || !validPassword) {
-    const { attempts, blockedUntil } = await incrementFailedAttempts(ipAddress);
+    const { attempts, blockedUntil } = await incrementFailedAttempts(attemptKey);
     await recordAuditLog(
       "LOGIN_FAILED",
       `พยายามเข้าสู่ระบบไม่สำเร็จด้วยชื่อผู้ใช้: ${username} (ครั้งที่ ${attempts}${blockedUntil ? " - ถูกบล็อกชั่วคราว" : ""})`
@@ -53,7 +56,7 @@ export async function adminLoginAction(prevState: unknown, formData: FormData) {
     return { success: false, error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" };
   }
 
-  await resetFailedAttempts(ipAddress);
+  await resetFailedAttempts(attemptKey);
 
   // Issue secure HTTP-Only admin session cookie
   await setAdminSession({ username, role: "admin" });
@@ -87,18 +90,13 @@ interface GradeEditInput {
 }
 
 /**
- * Updates individual course grades and application computed grade summaries within a SQL Transaction.
+ * Updates individual course grades and the subject GPAs computed from them within a SQL Transaction.
+ * GPAX is left alone: it comes from the transcript and covers every subject.
  * Strictly checks for admin authorization first.
  */
 export async function updateApplicationGradesAction(
   applicationId: number,
-  gradeEdits: GradeEditInput[],
-  calculatedGpas: {
-    gpax: string;
-    mathGpa: string;
-    scienceGpa: string;
-    englishGpa: string;
-  }
+  gradeEdits: GradeEditInput[]
 ) {
   // 1. Authorize Admin Session
   const session = await getAdminSession();
@@ -108,7 +106,7 @@ export async function updateApplicationGradesAction(
 
   try {
     // 2. Run inside transaction to ensure atomicity
-    await db.transaction(async (tx) => {
+    const gpas = await db.transaction(async (tx) => {
       // A. Update individual course grade items
       for (const edit of gradeEdits) {
         await tx
@@ -120,33 +118,50 @@ export async function updateApplicationGradesAction(
             courseName: edit.courseName,
             updatedAt: new Date(),
           })
-          .where(eq(courseGrades.id, edit.id));
+          .where(and(eq(courseGrades.id, edit.id), eq(courseGrades.applicationId, applicationId)));
       }
+
+      const grades = await tx.query.courseGrades.findMany({
+        where: eq(courseGrades.applicationId, applicationId),
+      });
+      const average = (subjectGroup: string) =>
+        calculateWeightedAverage(
+          grades
+            .filter((g) => g.subjectGroup === subjectGroup)
+            .map((g) => ({ grade: parseFloat(g.grade), credit: parseFloat(g.credit) }))
+        ).toFixed(2);
+      const computed = {
+        mathGpa: average("math"),
+        scienceGpa: average("science"),
+        englishGpa: average("english"),
+      };
 
       // B. Update computed cumulative GPA averages in applications table
       await tx
         .update(applications)
         .set({
-          gpax: calculatedGpas.gpax,
-          mathGpa: calculatedGpas.mathGpa,
-          scienceGpa: calculatedGpas.scienceGpa,
-          englishGpa: calculatedGpas.englishGpa,
+          ...computed,
           updatedAt: new Date(),
         })
         .where(eq(applications.id, applicationId));
+
+      return computed;
     });
 
     // 3. Record Audit Log for grade update
     await recordAuditLog(
       "UPDATE_GRADES",
-      `แก้ไขคะแนน/ผลการเรียนของใบสมัคร ID: ${applicationId}. GPAX: ${calculatedGpas.gpax}, คณิต: ${calculatedGpas.mathGpa}, วิทย์: ${calculatedGpas.scienceGpa}, อังกฤษ: ${calculatedGpas.englishGpa}`
+      `แก้ไขคะแนน/ผลการเรียนของใบสมัคร ID: ${applicationId}. คณิต: ${gpas.mathGpa}, วิทย์: ${gpas.scienceGpa}, อังกฤษ: ${gpas.englishGpa}`
     );
 
     revalidatePath(`/admin/review/${applicationId}`);
     return { success: true };
   } catch (error: unknown) {
     console.error("Error updating application grades:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการบันทึกคะแนน";
+    if (error instanceof RangeError) {
+      return { success: false, error: "เกรดต้องอยู่ระหว่าง 0.00–4.00 และหน่วยกิตต้องมากกว่า 0" };
+    }
+    const errorMsg = getErrorMessage(error, "เกิดข้อผิดพลาดในการบันทึกคะแนน");
     return { success: false, error: errorMsg };
   }
 }
@@ -154,14 +169,33 @@ export async function updateApplicationGradesAction(
 /**
  * Approves applicant application.
  * Changes status to 'approved' and stamps reviewedAt.
+ * `seen` is the version on the reviewer's screen: a newer version must be looked at first.
  */
-export async function approveApplicationAction(applicationId: number) {
+export async function approveApplicationAction(
+  applicationId: number,
+  seen: { updatedAt: Date; attachmentIds: number[] }
+) {
   const session = await getAdminSession();
   if (!session) {
     throw new Error("Unauthorized access.");
   }
 
   try {
+    const app = await db.query.applications.findFirst({
+      where: eq(applications.id, applicationId),
+      with: { attachments: true },
+    });
+    if (!app || !["submitted", "rejected"].includes(app.status)) {
+      return { success: false, error: "อนุมัติได้เฉพาะใบสมัครที่ส่งแล้ว กรุณารีเฟรชหน้าเพื่อดูสถานะล่าสุด" };
+    }
+    const isUnchanged =
+      app.updatedAt.getTime() === seen.updatedAt.getTime() &&
+      app.attachments.length === seen.attachmentIds.length &&
+      app.attachments.every((a) => seen.attachmentIds.includes(a.id));
+    if (!isUnchanged) {
+      return { success: false, error: "ผู้สมัครแก้ไขข้อมูลหลังจากที่คุณเปิดหน้านี้ กรุณารีเฟรชและตรวจอีกครั้งก่อนอนุมัติ" };
+    }
+
     await db
       .update(applications)
       .set({
@@ -182,7 +216,7 @@ export async function approveApplicationAction(applicationId: number) {
     return { success: true };
   } catch (error: unknown) {
     console.error("Error approving application:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการอนุมัติใบสมัคร";
+    const errorMsg = getErrorMessage(error, "เกิดข้อผิดพลาดในการอนุมัติใบสมัคร");
     return { success: false, error: errorMsg };
   }
 }
@@ -202,7 +236,7 @@ export async function rejectApplicationAction(applicationId: number, reason: str
   }
 
   try {
-    await db
+    const updated = await db
       .update(applications)
       .set({
         status: "rejected",
@@ -210,7 +244,11 @@ export async function rejectApplicationAction(applicationId: number, reason: str
         reviewedAt: new Date(),
         updatedAt: new Date(),
       })
-      .where(eq(applications.id, applicationId));
+      .where(and(eq(applications.id, applicationId), inArray(applications.status, ["submitted", "approved"])))
+      .returning({ id: applications.id });
+    if (updated.length === 0) {
+      return { success: false, error: "ส่งกลับแก้ไขได้เฉพาะใบสมัครที่ส่งแล้วหรืออนุมัติแล้ว" };
+    }
 
     // Record Audit Log
     await recordAuditLog(
@@ -222,7 +260,7 @@ export async function rejectApplicationAction(applicationId: number, reason: str
     return { success: true };
   } catch (error: unknown) {
     console.error("Error rejecting application:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการปฏิเสธใบสมัคร";
+    const errorMsg = getErrorMessage(error, "เกิดข้อผิดพลาดในการปฏิเสธใบสมัคร");
     return { success: false, error: errorMsg };
   }
 }

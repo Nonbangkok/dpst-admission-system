@@ -3,10 +3,12 @@
 import ExcelJS from "exceljs";
 import { db } from "@/db";
 import { examScores, applications } from "@/db/schema";
+import { inArray, or } from "drizzle-orm";
 
 import { getAdminSession } from "@/server/auth/admin-session";
 import { revalidatePath } from "next/cache";
 import { recordAuditLog } from "@/server/auth/security";
+import { getErrorMessage } from "@/server/error-message";
 
 export interface ParsedScoreRow {
   rowNum: number;
@@ -33,6 +35,22 @@ export interface CommitScoreInput {
   announcementOrder: number;
   mathScore: string;
   scienceScore: string;
+}
+
+const SCORE_PATTERN = /^\d{1,4}(\.\d{1,2})?$/;
+
+/** A cell's value as text: the result of a formula, or plain text without formatting. */
+function readCell(cell: ExcelJS.Cell): string {
+  const value = cell.result ?? cell.value;
+  if (value === null || value === undefined) return "";
+  return (typeof value === "object" ? cell.text : String(value)).trim();
+}
+
+/** Returns the score with 2 decimals, or null if the text is not a valid score. */
+function parseScore(text: string): string | null {
+  const score = text === "" ? NaN : Number(text);
+  const formatted = score.toFixed(2);
+  return SCORE_PATTERN.test(formatted) ? formatted : null;
 }
 
 /**
@@ -126,6 +144,9 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
     });
 
     const parsedRows: ParsedScoreRow[] = [];
+    const problems: string[] = [];
+    const seenExamIds = new Set<string>();
+    const seenOrders = new Set<number>();
     let matchedCount = 0;
     let mismatchCount = 0;
 
@@ -134,18 +155,31 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
       if (rowNumber === 1) return; // Skip headers
 
       // Skip entirely blank rows
-      const examIdRaw = row.getCell(examIdCol).value;
-      const orderRaw = row.getCell(orderCol).value;
-      if (examIdRaw === null || examIdRaw === undefined || orderRaw === null || orderRaw === undefined) {
+      const examId = readCell(row.getCell(examIdCol));
+      const orderText = readCell(row.getCell(orderCol));
+      if (!examId || !orderText) return;
+
+      const announcementOrder = Number(orderText);
+      const mathText = readCell(row.getCell(mathCol));
+      const scienceText = readCell(row.getCell(sciCol));
+      const mathScore = parseScore(mathText);
+      const scienceScore = parseScore(scienceText);
+
+      if (!Number.isInteger(announcementOrder) || announcementOrder <= 0) {
+        problems.push(`แถว ${rowNumber} ลำดับประกาศ "${orderText}" ไม่ใช่ตัวเลข`);
         return;
       }
-
-      const examId = examIdRaw.toString().trim();
-      const announcementOrder = parseInt(orderRaw.toString().trim(), 10);
-      const mathScore = parseFloat(row.getCell(mathCol).value?.toString().trim() || "0").toFixed(2);
-      const scienceScore = parseFloat(row.getCell(sciCol).value?.toString().trim() || "0").toFixed(2);
-
-      if (!examId || isNaN(announcementOrder)) return;
+      if (mathScore === null || scienceScore === null) {
+        const [subject, text] = mathScore === null ? ["คณิต", mathText] : ["วิทย์", scienceText];
+        problems.push(`แถว ${rowNumber} คะแนน${subject} "${text || "ว่าง"}" ไม่ใช่คะแนน`);
+        return;
+      }
+      if (seenExamIds.has(examId) || seenOrders.has(announcementOrder)) {
+        problems.push(`แถว ${rowNumber} เลขประจำตัวสอบหรือลำดับประกาศซ้ำกับแถวอื่น`);
+        return;
+      }
+      seenExamIds.add(examId);
+      seenOrders.add(announcementOrder);
 
       const studentName = appMap.get(announcementOrder) || null;
       const status = studentName ? "matched" : "mismatch";
@@ -167,6 +201,19 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
       });
     });
 
+    if (problems.length > 0) {
+      const shown = problems.slice(0, 5).join(", ");
+      const more = problems.length > 5 ? ` และอีก ${problems.length - 5} แถว` : "";
+      return {
+        success: false,
+        totalRows: 0,
+        matchedCount: 0,
+        mismatchCount: 0,
+        rows: [],
+        error: `ยังนำเข้าไม่ได้: ${shown}${more} กรุณาแก้ไฟล์แล้วอัปโหลดใหม่ (ผู้ขาดสอบให้ใส่ 0)`,
+      };
+    }
+
     return {
       success: true,
       totalRows: parsedRows.length,
@@ -176,7 +223,7 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
     };
   } catch (error: unknown) {
     console.error("Excel Preflight Parser Error:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการวิเคราะห์ไฟล์ Excel";
+    const errorMsg = getErrorMessage(error, "เกิดข้อผิดพลาดในการวิเคราะห์ไฟล์ Excel");
     return {
       success: false,
       totalRows: 0,
@@ -189,7 +236,7 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
 }
 
 /**
- * Commits multiple parsed scores into database inside a single SQL Transaction (atomic bulk insert/upsert).
+ * Commits multiple parsed scores into database inside a single SQL Transaction (atomic bulk replace).
  */
 export async function commitExcelScoresAction(scores: CommitScoreInput[]) {
   const session = await getAdminSession();
@@ -201,29 +248,27 @@ export async function commitExcelScoresAction(scores: CommitScoreInput[]) {
     return { success: false, error: "ไม่มีชุดข้อมูลสำหรับบันทึก" };
   }
 
+  if (!scores.every((s) => SCORE_PATTERN.test(s.mathScore) && SCORE_PATTERN.test(s.scienceScore))) {
+    return { success: false, error: "มีคะแนนที่ไม่ใช่ตัวเลข กรุณาตรวจสอบไฟล์แล้วอัปโหลดใหม่" };
+  }
+
   try {
     await db.transaction(async (tx) => {
-      for (const score of scores) {
-        // Bulk upsert into exam_scores
-        await tx
-          .insert(examScores)
-          .values({
-            examId: score.examId,
-            announcementOrder: score.announcementOrder,
-            mathScore: score.mathScore,
-            scienceScore: score.scienceScore,
-            updatedAt: new Date(),
-          })
-          .onConflictDoUpdate({
-            target: examScores.examId,
-            set: {
-              announcementOrder: score.announcementOrder,
-              mathScore: score.mathScore,
-              scienceScore: score.scienceScore,
-              updatedAt: new Date(),
-            },
-          });
-      }
+      // Replace rows with the same exam ID or order, so a corrected file can also swap orders
+      await tx.delete(examScores).where(
+        or(
+          inArray(examScores.examId, scores.map((s) => s.examId)),
+          inArray(examScores.announcementOrder, scores.map((s) => s.announcementOrder))
+        )
+      );
+      await tx.insert(examScores).values(
+        scores.map(({ examId, announcementOrder, mathScore, scienceScore }) => ({
+          examId,
+          announcementOrder,
+          mathScore,
+          scienceScore,
+        }))
+      );
     });
 
     await recordAuditLog(
@@ -235,7 +280,7 @@ export async function commitExcelScoresAction(scores: CommitScoreInput[]) {
     return { success: true, count: scores.length };
   } catch (error: unknown) {
     console.error("Database commit exam scores error:", error);
-    const errorMsg = error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการบันทึกข้อมูลเข้าสู่ฐานข้อมูล";
+    const errorMsg = getErrorMessage(error, "เกิดข้อผิดพลาดในการบันทึกข้อมูลเข้าสู่ฐานข้อมูล");
     return { success: false, error: errorMsg };
   }
 }

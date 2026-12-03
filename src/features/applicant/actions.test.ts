@@ -25,6 +25,7 @@ import {
   submitOrUpdateApplication,
   getApplicationStatus,
   requestPasswordResetPin,
+  saveApplicationDraft,
   verifyResetPin,
   resetPasswordWithPin,
 } from "./actions";
@@ -236,6 +237,15 @@ describe("Applicant Actions", () => {
     vi.mocked(db.query.applications.findFirst).mockReset();
     expect(blocked.success).toBe(false);
     expect(blocked.error).toContain("บ่อยเกินไป");
+  });
+
+  it("does not let the draft autosave change an approved application", async () => {
+    await setSession({ nationalId: "1200100412340" });
+    vi.mocked(db.query.applications.findFirst).mockResolvedValue({ id: 1, status: "approved" } as never);
+    const res = await saveApplicationDraft({ gpaxInput: "4.00", personal: { announcementOrder: "77" } });
+    vi.mocked(db.query.applications.findFirst).mockReset();
+    expect(res.success).toBe(true);
+    expect(db.update).not.toHaveBeenCalled();
   });
 
   describe("submitOrUpdateApplication", () => {

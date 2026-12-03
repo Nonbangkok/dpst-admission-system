@@ -37,6 +37,13 @@ describe("rankApplicants tie-breaker hierarchy", () => {
     expect(ranked[0].id).toBe(1); // Candidate A has higher math exam score
   });
 
+  it("treats equal totals as tied even when floating point sums differ", () => {
+    const higherMath = { ...baseCandidate, id: 1, examMathScore: 96.03, examScienceScore: 5.02 };
+    const lowerMath = { ...baseCandidate, id: 2, examMathScore: 74.29, examScienceScore: 26.76 };
+
+    expect(rankApplicants([lowerMath, higherMath])[0].id).toBe(1);
+  });
+
   it("4. ranks by Math GPA descending if exam scores are tied", () => {
     const candidateA = { ...baseCandidate, id: 1, mathGpa: 3.80, mathSciGpa: 3.80 };
     const candidateB = { ...baseCandidate, id: 2, mathGpa: 3.50, mathSciGpa: 3.50 };

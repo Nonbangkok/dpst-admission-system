@@ -133,6 +133,7 @@ export const attachments = pgTable(
       .notNull()
       .references(() => applications.id, { onDelete: "cascade" }),
     documentType: documentType("document_type").notNull(), // photo, transcript, id_card
+    isTranscriptBack: boolean("is_transcript_back").notNull().default(false), // ปพ.1 ด้านหลัง
     originalName: text("original_name").notNull(), // ชื่อไฟล์ดั้งเดิม
     storedName: text("stored_name").notNull(), // ชื่อไฟล์รหัสสุ่มฝั่ง VPS
     mimeType: varchar("mime_type", { length: 100 }).notNull(),
@@ -204,7 +205,7 @@ export const auditLogs = pgTable("audit_logs", {
 // 8. Login Attempts / Rate Limits Table
 export const loginAttempts = pgTable("login_attempts", {
   id: serial("id").primaryKey(),
-  ipAddress: varchar("ip_address", { length: 50 }).notNull(),
+  ipAddress: varchar("ip_address", { length: 100 }).notNull(), // "admin@<ip>" or "<national ID>@<ip>"
   attempts: integer("attempts").notNull().default(0),
   lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true })
     .notNull()

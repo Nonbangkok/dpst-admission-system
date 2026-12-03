@@ -32,7 +32,7 @@ export function TemplateGuide({ downloadTemplate }: TemplateGuideProps) {
           className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-[#0b52a7] hover:bg-[#08407f] text-white font-bold text-xs transition-all cursor-pointer shadow-sm"
         >
           <Download className="h-4 w-4" />
-          <span>ดาวน์โหลดเทมเพลตตัวอย่าง (.csv)</span>
+          <span>ดาวน์โหลดเทมเพลตตัวอย่าง (.xlsx)</span>
         </button>
       </div>
 
