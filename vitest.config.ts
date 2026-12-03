@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.spec.ts"],
+    exclude: ["src/tests/e2e/**"], // Playwright
     globals: true,
   },
   resolve: {

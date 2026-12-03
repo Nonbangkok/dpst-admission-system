@@ -84,9 +84,14 @@ npm run test
 
 ### 2. End-to-End (E2E) Testing
 Simulates candidate registration flows and coordinator verification steps:
+The tests create applicants, so they need their own database. They run against the production build on port 3200.
 ```bash
-# Run Playwright E2E tests
-npm run test:e2e
+# One-time setup: create an empty database (e.g. dpst_e2e) and apply the migrations to it
+MIGRATION_DATABASE_URL=postgres://.../dpst_e2e npm run db:migrate
+
+# Build, then run the Playwright E2E tests
+npm run build
+E2E_DATABASE_URL=postgres://.../dpst_e2e npm run test:e2e -- --project=chromium
 ```
 
 ---
@@ -105,6 +110,12 @@ npm run build
 # Start the application server in production mode
 npm run start
 ```
+
+---
+
+## 💾 Backups
+
+`scratch/backup.sh` saves the database and uploaded files as one encrypted archive. Setup, the nightly cron line, and how to open a backup are described at the top of the script. Copy the archives off the server regularly.
 
 ---
 
