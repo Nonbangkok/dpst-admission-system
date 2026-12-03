@@ -36,6 +36,7 @@ export function Footer() {
                 { href: "/admission", label: "สมัครเข้าร่วมโครงการ" },
                 { href: "/status", label: "ตรวจสอบสถานะการสมัคร" },
                 { href: "/contact", label: "ข้อมูลติดต่อ" },
+                { href: "/privacy", label: "ประกาศความเป็นส่วนตัว" },
               ].map((link) => (
                 <li key={link.href}>
                   <Link
