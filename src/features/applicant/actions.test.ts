@@ -24,12 +24,14 @@ import {
   registerApplicant,
   submitOrUpdateApplication,
   getApplicationStatus,
+  requestPasswordResetPin,
   verifyResetPin,
   resetPasswordWithPin,
 } from "./actions";
 import { hashPassword } from "@/server/auth/security";
 import { setSession, destroySession } from "@/server/auth/session";
 import { db } from "@/db";
+import { getSystemSettings } from "@/lib/system-settings";
 
 // Mock next/headers cookies and headers
 vi.mock("next/headers", () => {
@@ -206,6 +208,34 @@ describe("Applicant Actions", () => {
       expect(res.isNew).toBe(true);
       expect(res.application).toBeDefined();
     });
+  });
+
+  it("rejects new registrations after the deadline", async () => {
+    vi.mocked(getSystemSettings).mockReturnValueOnce({
+      isRegistrationClosed: false,
+      isRanked: false,
+      registrationCloseAt: "2020-01-01T00:00:00.000Z",
+    });
+    const res = await registerApplicant({
+      nationalId: "1200100412340",
+      email: "test@example.com",
+      password: "password123",
+    });
+    expect(res.success).toBe(false);
+    expect(res.error).toContain("ปิดรับสมัคร");
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it("limits PIN requests per applicant, counting wrong emails", async () => {
+    vi.mocked(db.query.applications.findFirst).mockResolvedValue({ id: 1, email: "a@example.com" } as never);
+    for (let i = 0; i < 5; i++) {
+      const res = await requestPasswordResetPin("1200100412340", "wrong@example.com");
+      expect(res.error).toContain("อีเมลไม่ตรง");
+    }
+    const blocked = await requestPasswordResetPin("1200100412340", "a@example.com");
+    vi.mocked(db.query.applications.findFirst).mockReset();
+    expect(blocked.success).toBe(false);
+    expect(blocked.error).toContain("บ่อยเกินไป");
   });
 
   describe("submitOrUpdateApplication", () => {

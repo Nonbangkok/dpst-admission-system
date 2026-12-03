@@ -8,6 +8,8 @@ import path from "path";
 import { env } from "@/server/env";
 import { randomUUID } from "crypto";
 import { isAllowedFileContent } from "@/server/files/validate-upload";
+import { getSystemSettings } from "@/lib/system-settings";
+import { isRegistrationClosed } from "@/lib/registration-window";
 
 const validDocumentTypes = ["photo", "transcript", "id_card"] as const;
 type DocumentType = (typeof validDocumentTypes)[number];
@@ -61,6 +63,10 @@ export async function POST(request: Request) {
     let app = await db.query.applications.findFirst({
       where: eq(applications.nationalId, session.nationalId),
     });
+
+    if (isRegistrationClosed(getSystemSettings(), app?.status)) {
+      return NextResponse.json({ error: "ระบบรับสมัครปิดทำการแล้ว ไม่สามารถอัปโหลดไฟล์ได้" }, { status: 403 });
+    }
 
     if (!app) {
       // Auto-create a minimal draft record so attachments have a valid applicationId

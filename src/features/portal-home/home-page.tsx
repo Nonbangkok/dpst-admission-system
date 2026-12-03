@@ -6,11 +6,12 @@ import { ContactFab } from "@/components/shared/contact-fab";
 import { Footer } from "@/components/shared/footer";
 import { PageBanner } from "@/components/shared/page-banner";
 import { getSystemSettings } from "@/lib/system-settings";
+import { getRegistrationDeadline } from "@/lib/registration-window";
 import { RegistrationCountdown } from "./registration-countdown";
 
 export default function PortalHomePage() {
   const settings = getSystemSettings();
-  const deadline = settings.registrationCloseAt ?? process.env.REGISTRATION_DEADLINE ?? null;
+  const deadline = getRegistrationDeadline(settings);
 
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950 font-prompt text-slate-800 dark:text-zinc-200">

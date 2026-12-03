@@ -29,7 +29,8 @@ export async function sendResetPinEmail(email: string, pin: string): Promise<voi
   try {
     const client = getResendClient(apiKey);
     const { data, error } = await client.emails.send({
-      from: "onboarding@resend.dev",
+      // Resend's test sender only delivers to the Resend account owner.
+      from: process.env.EMAIL_FROM || "onboarding@resend.dev",
       to: email,
       subject: "รหัส PIN สำหรับกู้คืนรหัสผ่านบัญชีผู้สมัคร พสวท.",
       html: `

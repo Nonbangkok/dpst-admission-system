@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { CalendarClock } from "lucide-react";
 import { getSystemSettings } from "@/lib/system-settings";
+import { isRegistrationClosed } from "@/lib/registration-window";
 import DashboardWrapper from "../dashboard-wrapper";
 import SettingsClient from "./settings-client";
 
@@ -25,7 +26,7 @@ export default async function AdminSettingsPage() {
     >
       <SettingsClient
         registrationCloseAt={settings.registrationCloseAt ?? null}
-        isRegistrationClosed={settings.isRegistrationClosed}
+        isRegistrationClosed={isRegistrationClosed(settings)}
       />
     </DashboardWrapper>
   );

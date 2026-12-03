@@ -15,6 +15,7 @@ import {
   destroySession,
 } from "@/server/auth/session";
 import { getSystemSettings } from "@/lib/system-settings";
+import { isRegistrationClosed } from "@/lib/registration-window";
 import {
   getClientIp,
   checkRateLimit,
@@ -114,6 +115,14 @@ function mapApplicationForClient(app: {
       grade: parseFloat(g.grade),
     })),
   };
+}
+
+async function isRegistrationClosedFor(nationalId: string) {
+  const app = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, nationalId),
+    columns: { status: true },
+  });
+  return isRegistrationClosed(getSystemSettings(), app?.status);
 }
 
 async function findOrCreateDraftApplication(nationalId: string) {
@@ -254,6 +263,13 @@ export async function registerApplicant(input: {
   lastName?: string;
   password?: string;
 }) {
+  if (isRegistrationClosed(getSystemSettings())) {
+    return {
+      success: false,
+      error: "ระบบปิดรับสมัครแล้ว ไม่สามารถลงทะเบียนใหม่ได้",
+    };
+  }
+
   if (!validateThaiNationalId(input.nationalId)) {
     return {
       success: false,
@@ -353,6 +369,19 @@ export async function requestPasswordResetPin(nationalId: string, email: string)
     return {
       success: false,
       error: error instanceof Error ? error.message : "คุณส่งคำขอบ่อยเกินไป กรุณาลองใหม่ภายหลัง",
+    };
+  }
+
+  // Every request counts, including a wrong email, so nobody can flood an inbox or
+  // guess an address. The IP limit is loose because a whole school may share one IP.
+  const windowMs = 60 * 60 * 1000;
+  if (
+    !checkInMemoryRateLimit(`pin:${nationalId}`, 5, windowMs) ||
+    !checkInMemoryRateLimit(`pin-ip:${ipAddress}`, 60, windowMs)
+  ) {
+    return {
+      success: false,
+      error: "คุณขอรหัส PIN บ่อยเกินไป กรุณาลองใหม่อีกครั้งใน 1 ชั่วโมง",
     };
   }
 
@@ -612,8 +641,7 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
     return { success: false, error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง" };
   }
 
-  const settings = getSystemSettings();
-  if (settings.isRegistrationClosed) {
+  if (await isRegistrationClosedFor(session.nationalId)) {
     return { success: false, error: "ระบบรับสมัครปิดทำการแล้ว ไม่สามารถบันทึกข้อมูลแบบร่างได้" };
   }
 
@@ -740,8 +768,7 @@ export async function submitOrUpdateApplication(input: unknown) {
     };
   }
 
-  const settings = getSystemSettings();
-  if (settings.isRegistrationClosed) {
+  if (await isRegistrationClosedFor(session.nationalId)) {
     return {
       success: false,
       error: "ระบบรับสมัครปิดทำการแล้ว ไม่สามารถยื่นหรือแก้ไขใบสมัครได้",

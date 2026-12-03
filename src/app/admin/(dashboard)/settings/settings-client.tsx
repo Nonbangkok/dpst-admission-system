@@ -69,8 +69,9 @@ export default function SettingsClient({ registrationCloseAt, isRegistrationClos
           <h3 className="text-base font-bold text-slate-900 dark:text-white">กำหนดวันปิดรับสมัคร</h3>
         </div>
         <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
-          วันและเวลานี้จะใช้แสดงนาฬิกานับถอยหลังในหน้ารับสมัคร (/admission) เมื่อถึงกำหนด ระบบจะแสดงสถานะ
-          &quot;ปิดรับสมัครแล้ว&quot; โดยอัตโนมัติ หากเว้นว่างไว้ นาฬิกานับถอยหลังจะไม่แสดง
+          วันและเวลานี้จะใช้แสดงนาฬิกานับถอยหลังในหน้ารับสมัคร (/admission) เมื่อถึงกำหนด ระบบจะปิดรับสมัครโดยอัตโนมัติ
+          ยกเว้นผู้สมัครที่ถูกส่งกลับให้แก้ไข ซึ่งยังแก้ไขได้จนกว่าเจ้าหน้าที่จะปิดระบบด้วยตนเอง
+          หากเว้นว่างไว้ นาฬิกานับถอยหลังจะไม่แสดง
         </p>
 
         <div>

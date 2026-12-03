@@ -33,6 +33,7 @@ export async function toggleRegistrationClosedAction() {
   revalidatePath("/admin/workflow");
   revalidatePath("/");
   revalidatePath("/apply");
+  revalidatePath("/admission");
 
   return { success: true, settings };
 }
