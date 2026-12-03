@@ -12,6 +12,8 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  Download,
+  FileText,
 } from "lucide-react";
 import { Attachment } from "../../types";
 
@@ -24,6 +26,27 @@ type ViewerItem = { att: Attachment; label: string };
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 6;
 const DOC_ORDER: Record<string, number> = { photo: 0, id_card: 1, transcript: 2 };
+
+const isPdf = (att: Attachment) => att.mimeType.toLowerCase() === "application/pdf";
+
+/** PDFs are served download-only (XSS hardening in the upload route), so link to the file instead of embedding it. */
+function PdfDownload({ att }: { att: Attachment }) {
+  return (
+    <div className="flex flex-col items-center gap-3 text-center text-slate-300">
+      <FileText className="h-12 w-12 text-rose-400" />
+      <p className="text-xs font-bold">ไฟล์ PDF ไม่สามารถแสดงตัวอย่างได้</p>
+      <a
+        href={`/api/upload/${att.storedName}`}
+        download={att.originalName}
+        // Keep the full-screen stage from capturing the pointer for panning
+        onPointerDown={(e) => e.stopPropagation()}
+        className="flex items-center gap-1.5 px-4 py-2 bg-[#0b52a7] hover:bg-[#0b52a7]/80 text-white text-xs font-bold transition-colors"
+      >
+        <Download className="h-4 w-4" /> ดาวน์โหลด PDF
+      </a>
+    </div>
+  );
+}
 
 export function AttachmentViewer({ attachments }: AttachmentViewerProps) {
   // Build the single ordered list: photo → id card → ปพ.1 (front, back, …)
@@ -172,31 +195,37 @@ export function AttachmentViewer({ attachments }: AttachmentViewerProps) {
                 </div>
 
                 {/* Click the image to open the focused viewer */}
-                <div
-                  onClick={() => goTo(idx)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      goTo(idx);
-                    }
-                  }}
-                  title="คลิกเพื่อดูเต็มจอและซูม"
-                  className="w-full h-[320px] bg-slate-950/30 overflow-hidden relative cursor-zoom-in group/stage flex items-center justify-center p-4 outline-none focus-visible:ring-2 focus-visible:ring-[#0b52a7]"
-                >
-                  {/* Plain <img> so the preview uses the file's real aspect ratio
-                      (next/image forces a ratio from width/height props). */}
-                  <img
-                    src={`/api/upload/${att.storedName}`}
-                    alt={label}
-                    draggable={false}
-                    style={{ transform: `rotate(${rotation}deg)`, transformOrigin: "center center" }}
-                    className="max-w-full max-h-full object-contain transition-transform duration-200 select-none pointer-events-none"
-                  />
-                  <span className="absolute bottom-2 right-2 flex items-center gap-1 bg-black/60 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover/stage:opacity-100 transition-opacity">
-                    <ZoomIn className="h-3 w-3" /> คลิกเพื่อดูเต็มจอ
-                  </span>
-                </div>
+                {isPdf(att) ? (
+                  <div className="w-full h-[320px] bg-slate-950/30 flex items-center justify-center p-4">
+                    <PdfDownload att={att} />
+                  </div>
+                ) : (
+                  <div
+                    onClick={() => goTo(idx)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        goTo(idx);
+                      }
+                    }}
+                    title="คลิกเพื่อดูเต็มจอและซูม"
+                    className="w-full h-[320px] bg-slate-950/30 overflow-hidden relative cursor-zoom-in group/stage flex items-center justify-center p-4 outline-none focus-visible:ring-2 focus-visible:ring-[#0b52a7]"
+                  >
+                    {/* Plain <img> so the preview uses the file's real aspect ratio
+                        (next/image forces a ratio from width/height props). */}
+                    <img
+                      src={`/api/upload/${att.storedName}`}
+                      alt={label}
+                      draggable={false}
+                      style={{ transform: `rotate(${rotation}deg)`, transformOrigin: "center center" }}
+                      className="max-w-full max-h-full object-contain transition-transform duration-200 select-none pointer-events-none"
+                    />
+                    <span className="absolute bottom-2 right-2 flex items-center gap-1 bg-black/60 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover/stage:opacity-100 transition-opacity">
+                      <ZoomIn className="h-3 w-3" /> คลิกเพื่อดูเต็มจอ
+                    </span>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -263,18 +292,22 @@ export function AttachmentViewer({ attachments }: AttachmentViewerProps) {
               }
             }}
           >
-            <img
-              key={focused.att.id}
-              src={`/api/upload/${focused.att.storedName}`}
-              alt={focused.label}
-              draggable={false}
-              style={{
-                // Pan only applies when zoomed in; otherwise stay centred.
-                transform: `translate(${lbZoom > 1 ? offset.x : 0}px, ${lbZoom > 1 ? offset.y : 0}px) scale(${lbZoom}) rotate(${rotations[focused.att.id] || 0}deg)`,
-                transformOrigin: "center center",
-              }}
-              className="max-h-[86vh] max-w-[92vw] w-auto h-auto object-contain transition-transform duration-100 pointer-events-auto"
-            />
+            {isPdf(focused.att) ? (
+              <PdfDownload att={focused.att} />
+            ) : (
+              <img
+                key={focused.att.id}
+                src={`/api/upload/${focused.att.storedName}`}
+                alt={focused.label}
+                draggable={false}
+                style={{
+                  // Pan only applies when zoomed in; otherwise stay centred.
+                  transform: `translate(${lbZoom > 1 ? offset.x : 0}px, ${lbZoom > 1 ? offset.y : 0}px) scale(${lbZoom}) rotate(${rotations[focused.att.id] || 0}deg)`,
+                  transformOrigin: "center center",
+                }}
+                className="max-h-[86vh] max-w-[92vw] w-auto h-auto object-contain transition-transform duration-100 pointer-events-auto"
+              />
+            )}
 
             {count > 1 && (
               <>
