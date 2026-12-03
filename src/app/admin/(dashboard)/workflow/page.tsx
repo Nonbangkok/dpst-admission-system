@@ -1,4 +1,6 @@
 import React from "react";
+import { redirect } from "next/navigation";
+import { getAdminSession } from "@/server/auth/admin-session";
 import { getSystemSettings } from "@/lib/system-settings";
 import { getRankedApplicantsAction } from "@/features/ranking/actions";
 import { GitBranch } from "lucide-react";
@@ -8,6 +10,12 @@ import DashboardWrapper from "../dashboard-wrapper";
 export const revalidate = 0; // Keep dynamic and fresh
 
 export default async function AdminWorkflowPage() {
+  // Layouts don't protect page data: check the session before any data access
+  const session = await getAdminSession();
+  if (!session) {
+    redirect("/admin/login");
+  }
+
   const settings = getSystemSettings();
   const rankedApplicants = await getRankedApplicantsAction();
 

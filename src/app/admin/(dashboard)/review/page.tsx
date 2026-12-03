@@ -1,4 +1,6 @@
 import React from "react";
+import { redirect } from "next/navigation";
+import { getAdminSession } from "@/server/auth/admin-session";
 import Link from "next/link";
 import { db } from "@/db";
 import { applications } from "@/db/schema";
@@ -25,6 +27,12 @@ function isApplicationStatusFilter(value: string): value is ApplicationStatusFil
 }
 
 export default async function AdminReviewListPage({ searchParams }: PageProps) {
+  // Layouts don't protect page data: check the session before any data access
+  const session = await getAdminSession();
+  if (!session) {
+    redirect("/admin/login");
+  }
+
   const resolvedParams = await searchParams;
   const q = resolvedParams.q || "";
   const selectedStatus = resolvedParams.status || "";

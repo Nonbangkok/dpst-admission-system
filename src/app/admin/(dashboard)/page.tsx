@@ -1,4 +1,6 @@
 import React from "react";
+import { redirect } from "next/navigation";
+import { getAdminSession } from "@/server/auth/admin-session";
 import { db } from "@/db";
 import { applications } from "@/db/schema";
 import { eq, sql, desc } from "drizzle-orm";
@@ -12,6 +14,12 @@ import DashboardWrapper from "./dashboard-wrapper";
 export const revalidate = 0; // Disable static cache to keep stats completely real-time
 
 export default async function AdminDashboardPage() {
+  // Layouts don't protect page data: check the session before any data access
+  const session = await getAdminSession();
+  if (!session) {
+    redirect("/admin/login");
+  }
+
   // 1. Fetch counts grouped by status
   const allApps = await db.select({ count: sql<number>`count(*)` }).from(applications);
   const draftApps = await db.select({ count: sql<number>`count(*)` }).from(applications).where(eq(applications.status, "draft"));

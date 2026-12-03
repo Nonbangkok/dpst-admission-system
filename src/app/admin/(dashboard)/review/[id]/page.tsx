@@ -1,5 +1,6 @@
 import React from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getAdminSession } from "@/server/auth/admin-session";
 import { db } from "@/db";
 import { applications } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -14,6 +15,12 @@ interface PageProps {
 }
 
 export default async function AdminReviewDetailPage({ params }: PageProps) {
+  // Layouts don't protect page data: check the session before any data access
+  const session = await getAdminSession();
+  if (!session) {
+    redirect("/admin/login");
+  }
+
   const resolvedParams = await params;
   const appId = Number(resolvedParams.id);
 

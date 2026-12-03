@@ -1,4 +1,6 @@
 import React from "react";
+import { redirect } from "next/navigation";
+import { getAdminSession } from "@/server/auth/admin-session";
 import { CalendarClock } from "lucide-react";
 import { getSystemSettings } from "@/lib/system-settings";
 import DashboardWrapper from "../dashboard-wrapper";
@@ -6,7 +8,13 @@ import SettingsClient from "./settings-client";
 
 export const revalidate = 0; // Always read the latest settings
 
-export default function AdminSettingsPage() {
+export default async function AdminSettingsPage() {
+  // Layouts don't protect page data: check the session before any data access
+  const session = await getAdminSession();
+  if (!session) {
+    redirect("/admin/login");
+  }
+
   const settings = getSystemSettings();
 
   return (
