@@ -25,8 +25,9 @@ export function StepEducation() {
       <h2 className={formStyles.stepTitle}>ข้อมูลโรงเรียนเดิมและผลการเรียนสะสม</h2>
       <div className={formStyles.fieldGrid}>
         <div>
-          <Label className={formStyles.fieldLabel}>โรงเรียนเดิมที่กำลังศึกษา (ม.3)</Label>
+          <Label htmlFor="schoolName" className={formStyles.fieldLabel}>โรงเรียนเดิมที่กำลังศึกษา (ม.3)</Label>
           <Input
+            id="schoolName"
             type="text"
             placeholder="กรอกชื่อโรงเรียนเดิม"
             list="school-suggestions"
@@ -54,8 +55,9 @@ export function StepEducation() {
         </div>
 
         <div>
-          <Label className={formStyles.fieldLabel}>จังหวัดของโรงเรียนเดิม</Label>
+          <Label htmlFor="schoolProvince" className={formStyles.fieldLabel}>จังหวัดของโรงเรียนเดิม</Label>
           <Input
+            id="schoolProvince"
             type="text"
             placeholder="กรอกจังหวัดของโรงเรียน"
             list="province-suggestions"
@@ -78,8 +80,9 @@ export function StepEducation() {
       <div className={formStyles.sectionDivider} />
 
       <div>
-        <Label className={formStyles.fieldLabel}>เกรดเฉลี่ยสะสมรวม 5 เทอมตาม ปพ.1 (GPAX)</Label>
+        <Label htmlFor="gpaxInput" className={formStyles.fieldLabel}>เกรดเฉลี่ยสะสมรวม 5 เทอมตาม ปพ.1 (GPAX)</Label>
         <Input
+          id="gpaxInput"
           type="number"
           step="0.01"
           min="0.00"

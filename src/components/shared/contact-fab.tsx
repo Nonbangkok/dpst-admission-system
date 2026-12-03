@@ -61,7 +61,7 @@ export function ContactFab() {
       <div className="flex items-center gap-3.5 group">
         {/* Contact Label (Idle state only) */}
         {!isOpen && (
-          <span className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-4 py-2 rounded-2xl shadow-md border border-slate-200/50 dark:border-zinc-800/50 text-xs font-black text-slate-700 dark:text-zinc-300 transition-all duration-200 hover:shadow-lg select-none">
+          <span className="hidden sm:inline bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-4 py-2 rounded-2xl shadow-md border border-slate-200/50 dark:border-zinc-800/50 text-xs font-black text-slate-700 dark:text-zinc-300 transition-all duration-200 hover:shadow-lg select-none">
             ติดต่อโครงการ
           </span>
         )}

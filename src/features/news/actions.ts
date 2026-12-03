@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { newsPosts, newsImages } from "@/db/schema";
 import { eq, desc, and, ne } from "drizzle-orm";
 import { NEWS_TYPES } from "./constants";
-import type { NewsType } from "./constants";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { recordAuditLog } from "@/server/auth/security";
 import { revalidatePath } from "next/cache";

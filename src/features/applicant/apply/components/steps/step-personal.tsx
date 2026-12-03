@@ -14,8 +14,9 @@ export function StepPersonal() {
       <h2 className={formStyles.stepTitle}>ข้อมูลส่วนบุคคลของผู้สมัคร</h2>
       <div className={formStyles.fieldGrid}>
         <div>
-          <Label className={formStyles.fieldLabel}>คำนำหน้านาม</Label>
+          <Label htmlFor="title" className={formStyles.fieldLabel}>คำนำหน้านาม</Label>
           <select
+            id="title"
             value={personal.title}
             onChange={(e) => setPersonal((prev) => ({ ...prev, title: e.target.value }))}
             onBlur={() => markTouched("title")}
@@ -31,8 +32,9 @@ export function StepPersonal() {
         </div>
 
         <div>
-          <Label className={formStyles.fieldLabel}>ลำดับรายชื่อตามประกาศ พสวท. รอบแรก</Label>
+          <Label htmlFor="announcementOrder" className={formStyles.fieldLabel}>ลำดับรายชื่อตามประกาศ พสวท. รอบแรก</Label>
           <Input
+            id="announcementOrder"
             type="number"
             min={1}
             placeholder="ระบุลำดับรายชื่อที่ได้ประกาศ"
@@ -47,8 +49,9 @@ export function StepPersonal() {
         </div>
 
         <div>
-          <Label className={formStyles.fieldLabel}>ชื่อจริง (ภาษาไทย)</Label>
+          <Label htmlFor="firstName" className={formStyles.fieldLabel}>ชื่อจริง (ภาษาไทย)</Label>
           <Input
+            id="firstName"
             type="text"
             placeholder="กรอกชื่อจริง"
             value={personal.firstName}
@@ -60,8 +63,9 @@ export function StepPersonal() {
         </div>
 
         <div>
-          <Label className={formStyles.fieldLabel}>นามสกุล (ภาษาไทย)</Label>
+          <Label htmlFor="lastName" className={formStyles.fieldLabel}>นามสกุล (ภาษาไทย)</Label>
           <Input
+            id="lastName"
             type="text"
             placeholder="กรอกนามสกุล"
             value={personal.lastName}

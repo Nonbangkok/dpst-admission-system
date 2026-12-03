@@ -36,6 +36,7 @@ export function GradeRowEditor({
         <input
           type="text"
           placeholder="รหัสวิชา"
+          aria-label="รหัสวิชา"
           value={grade.courseCode}
           onChange={(event) => onCourseCodeChange(event.target.value.toUpperCase())}
           className={cn(
@@ -54,6 +55,7 @@ export function GradeRowEditor({
 
       <div className="col-span-3">
         <select
+          aria-label={`หน่วยกิต ${grade.courseCode}`}
           value={grade.credit}
           onChange={(event) => onCreditChange(event.target.value)}
           className={cn(
@@ -79,6 +81,7 @@ export function GradeRowEditor({
 
       <div className="col-span-3">
         <select
+          aria-label={`เกรด ${grade.courseCode}`}
           value={grade.grade}
           onChange={(event) => onGradeChange(event.target.value)}
           className={cn(
@@ -107,6 +110,7 @@ export function GradeRowEditor({
           <button
             type="button"
             onClick={onRemove}
+            aria-label={`ลบรายวิชา ${grade.courseCode}`}
             className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-none transition-colors inline-flex justify-center items-center"
           >
             <Trash2 className="h-3.5 w-3.5" />

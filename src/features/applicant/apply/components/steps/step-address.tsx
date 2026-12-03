@@ -44,8 +44,9 @@ export function StepAddress() {
       <h2 className={formStyles.stepTitle}>ข้อมูลการติดต่อและที่อยู่</h2>
       <div className={formStyles.fieldGrid3}>
         <div className="sm:col-span-1">
-          <Label className={formStyles.fieldLabel}>เบอร์โทรศัพท์ผู้สมัคร</Label>
+          <Label htmlFor="phone" className={formStyles.fieldLabel}>เบอร์โทรศัพท์ผู้สมัคร</Label>
           <Input
+            id="phone"
             type="text"
             maxLength={10}
             placeholder="กรอกเบอร์โทรศัพท์"
@@ -59,8 +60,9 @@ export function StepAddress() {
           <FieldError name="phone" />
         </div>
         <div className="sm:col-span-1">
-          <Label className={formStyles.fieldLabel}>เบอร์โทรศัพท์ผู้ปกครอง</Label>
+          <Label htmlFor="guardianPhone" className={formStyles.fieldLabel}>เบอร์โทรศัพท์ผู้ปกครอง</Label>
           <Input
+            id="guardianPhone"
             type="text"
             maxLength={10}
             placeholder="กรอกเบอร์ผู้ปกครอง"
@@ -74,8 +76,9 @@ export function StepAddress() {
           <FieldError name="guardianPhone" />
         </div>
         <div className="sm:col-span-1">
-          <Label className={formStyles.fieldLabel}>อีเมล</Label>
+          <Label htmlFor="email" className={formStyles.fieldLabel}>อีเมล</Label>
           <Input
+            id="email"
             type="email"
             placeholder="กรอกอีเมล"
             value={contactAddress.email}
@@ -94,8 +97,9 @@ export function StepAddress() {
       <h3 className={formStyles.sectionSubtitle}>ที่อยู่ปัจจุบันตามทะเบียนบ้าน</h3>
       <div className={formStyles.fieldGrid4}>
         <div>
-          <Label className={formStyles.fieldLabel}>บ้านเลขที่</Label>
+          <Label htmlFor="addressNo" className={formStyles.fieldLabel}>บ้านเลขที่</Label>
           <Input
+            id="addressNo"
             type="text"
             value={contactAddress.addressNo}
             onChange={(e) =>
@@ -107,8 +111,9 @@ export function StepAddress() {
           <FieldError name="addressNo" />
         </div>
         <div>
-          <Label className={formStyles.fieldLabel}>หมู่ที่</Label>
+          <Label htmlFor="addressMoo" className={formStyles.fieldLabel}>หมู่ที่</Label>
           <Input
+            id="addressMoo"
             type="text"
             value={contactAddress.addressMoo}
             onChange={(e) =>
@@ -118,8 +123,9 @@ export function StepAddress() {
           />
         </div>
         <div>
-          <Label className={formStyles.fieldLabel}>ตรอก/ซอย</Label>
+          <Label htmlFor="addressSoi" className={formStyles.fieldLabel}>ตรอก/ซอย</Label>
           <Input
+            id="addressSoi"
             type="text"
             value={contactAddress.addressSoi}
             onChange={(e) =>
@@ -129,8 +135,9 @@ export function StepAddress() {
           />
         </div>
         <div>
-          <Label className={formStyles.fieldLabel}>ถนน</Label>
+          <Label htmlFor="addressRoad" className={formStyles.fieldLabel}>ถนน</Label>
           <Input
+            id="addressRoad"
             type="text"
             value={contactAddress.addressRoad}
             onChange={(e) =>
@@ -140,8 +147,9 @@ export function StepAddress() {
           />
         </div>
         <div>
-          <Label className={formStyles.fieldLabel}>ตำบล / แขวง</Label>
+          <Label htmlFor="addressSubdistrict" className={formStyles.fieldLabel}>ตำบล / แขวง</Label>
           <Input
+            id="addressSubdistrict"
             type="text"
             list="subdistrict-suggestions"
             value={contactAddress.addressSubdistrict}
@@ -162,8 +170,9 @@ export function StepAddress() {
           <FieldError name="addressSubdistrict" />
         </div>
         <div>
-          <Label className={formStyles.fieldLabel}>อำเภอ / เขต</Label>
+          <Label htmlFor="addressDistrict" className={formStyles.fieldLabel}>อำเภอ / เขต</Label>
           <Input
+            id="addressDistrict"
             type="text"
             list="district-suggestions"
             value={contactAddress.addressDistrict}
@@ -184,8 +193,9 @@ export function StepAddress() {
           <FieldError name="addressDistrict" />
         </div>
         <div>
-          <Label className={formStyles.fieldLabel}>จังหวัด</Label>
+          <Label htmlFor="addressProvince" className={formStyles.fieldLabel}>จังหวัด</Label>
           <Input
+            id="addressProvince"
             type="text"
             list="contact-province-suggestions"
             value={contactAddress.addressProvince}
@@ -203,8 +213,9 @@ export function StepAddress() {
           <FieldError name="addressProvince" />
         </div>
         <div>
-          <Label className={formStyles.fieldLabel}>รหัสไปรษณีย์</Label>
+          <Label htmlFor="addressZipcode" className={formStyles.fieldLabel}>รหัสไปรษณีย์</Label>
           <Input
+            id="addressZipcode"
             type="text"
             maxLength={5}
             list="zipcode-suggestions"

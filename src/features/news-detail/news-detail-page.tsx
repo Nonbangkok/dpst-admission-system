@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, X, Loader2, Newspaper } from "lucide-react";
 import { Navbar } from "@/components/shared/navbar";
@@ -24,8 +24,10 @@ export default function NewsDetailPage({ id }: { id: number }) {
 
   const imageUrls = post?.images.map((img) => `/api/news-images/${img.storedName}`) ?? [];
 
-  const handlePrev = () => setLightboxIndex((i) => (i === 0 ? imageUrls.length - 1 : i - 1));
-  const handleNext = () => setLightboxIndex((i) => (i === imageUrls.length - 1 ? 0 : i + 1));
+  const imageCount = imageUrls.length;
+
+  const handlePrev = useCallback(() => setLightboxIndex((i) => (i === 0 ? imageCount - 1 : i - 1)), [imageCount]);
+  const handleNext = useCallback(() => setLightboxIndex((i) => (i === imageCount - 1 ? 0 : i + 1)), [imageCount]);
 
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -36,7 +38,7 @@ export default function NewsDetailPage({ id }: { id: number }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lightboxOpen, imageUrls.length]);
+  }, [lightboxOpen, handlePrev, handleNext]);
 
   const formattedDate = post
     ? new Date(post.publishedAt).toLocaleDateString("th-TH", {

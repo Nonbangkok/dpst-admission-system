@@ -112,9 +112,9 @@ export function LoginView() {
         <div className="absolute top-0 left-0 right-0 h-1 bg-yellow-400 pointer-events-none" />
 
         <CardContent className="flex flex-col items-center mb-6 text-center space-y-3 pt-0">
-          <div className="flex items-center gap-3.5 p-3.5">
-            <img src="/dpste_logo.png" alt="DPSTE Seal" className="h-13 w-auto object-contain shrink-0" />
-            <img src="/dpste.png" alt="DPSTE Logo" className="h-11 w-auto object-contain shrink-0" />
+          <div className="flex items-center justify-center gap-3.5 py-3.5 max-w-full">
+            <img src="/dpste_logo.png" alt="DPSTE Seal" className="h-10 sm:h-13 w-auto object-contain shrink-0" />
+            <img src="/dpste.png" alt="DPSTE Logo" className="h-8 sm:h-11 w-auto min-w-0 object-contain" />
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
             {getFormTitle()}
@@ -130,11 +130,12 @@ export function LoginView() {
             {/* National ID Input (Shown in login, register, forgot; hidden in verify_pin/set_new_password) */}
             {!["verify_pin", "set_new_password"].includes(authMode) && (
               <div className="space-y-1.5">
-                <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
+                <Label htmlFor="nationalIdInput" className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
                   เลขประจำตัวประชาชน (13 หลัก)
                 </Label>
                 <div className="relative">
                   <Input
+                    id="nationalIdInput"
                     type="text"
                     maxLength={13}
                     placeholder="กรอกเลขประจำตัวประชาชน"
@@ -173,12 +174,13 @@ export function LoginView() {
             {/* Register Mode Specific Fields (Email Only) */}
             {authMode === "register" && (
               <div className="space-y-1.5">
-                <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
+                <Label htmlFor="emailInput" className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
                   อีเมลติดต่อ
                 </Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
                   <Input
+                    id="emailInput"
                     type="email"
                     placeholder="example@email.com"
                     value={emailInput}
@@ -193,12 +195,13 @@ export function LoginView() {
             {/* Forgot Mode Specific Fields (Email Only) */}
             {authMode === "forgot" && (
               <div className="space-y-1.5">
-                <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
+                <Label htmlFor="emailInput" className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
                   อีเมลที่ลงทะเบียนไว้
                 </Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
                   <Input
+                    id="emailInput"
                     type="email"
                     placeholder="กรอกอีเมลสำหรับส่ง PIN"
                     value={emailInput}
@@ -213,12 +216,13 @@ export function LoginView() {
             {/* Verify PIN OTP Input */}
             {authMode === "verify_pin" && (
               <div className="space-y-1.5">
-                <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
+                <Label htmlFor="pinInput" className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
                   รหัส PIN 6 หลัก (OTP)
                 </Label>
                 <div className="relative">
                   <KeyRound className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
                   <Input
+                    id="pinInput"
                     type="text"
                     maxLength={6}
                     placeholder="กรอกรหัส PIN 6 หลัก"
@@ -235,7 +239,7 @@ export function LoginView() {
             {["login", "register", "set_new_password"].includes(authMode) && (
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
+                  <Label htmlFor="passwordInput" className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
                     {authMode === "login" ? "รหัสผ่าน" : "รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)"}
                   </Label>
                   {authMode === "login" && (
@@ -251,6 +255,7 @@ export function LoginView() {
                 <div className="relative">
                   <Lock className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
                   <Input
+                    id="passwordInput"
                     type="password"
                     placeholder={authMode === "login" ? "กรอกรหัสผ่านของท่าน" : "ตั้งรหัสผ่านใหม่"}
                     value={passwordInput}
@@ -270,12 +275,13 @@ export function LoginView() {
             {/* Confirm Password Field (Register and Reset) */}
             {["register", "set_new_password"].includes(authMode) && (
               <div className="space-y-1.5">
-                <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
+                <Label htmlFor="confirmPasswordInput" className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
                   ยืนยันรหัสผ่านใหม่อีกครั้ง
                 </Label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
                   <Input
+                    id="confirmPasswordInput"
                     type="password"
                     placeholder="ยืนยันรหัสผ่านอีกครั้ง"
                     value={confirmPasswordInput}

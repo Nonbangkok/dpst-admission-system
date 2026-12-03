@@ -31,6 +31,8 @@ export default function EligibilityPage() {
   useEffect(() => {
     const draft = loadEligibilityDraft();
     if (draft) {
+      // localStorage only exists in the browser, so this can't be the initial state
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (Array.isArray(draft.grades) && draft.grades.length > 0) setGrades(draft.grades);
       if (typeof draft.gpaxInput === "string") setGpaxInput(draft.gpaxInput);
     }
@@ -76,10 +78,11 @@ export default function EligibilityPage() {
 
         {/* GPAX input */}
         <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 border-l-4 border-l-[#0b52a7] p-6 shadow-sm">
-          <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-[0.14em] mb-2">
+          <label htmlFor="gpax" className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-[0.14em] mb-2">
             เกรดเฉลี่ยสะสมรวม 5 เทอม ตาม ปพ.1 (GPAX)
           </label>
           <input
+            id="gpax"
             type="number"
             step="0.01"
             min="0"

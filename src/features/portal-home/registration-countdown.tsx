@@ -27,6 +27,7 @@ export function RegistrationCountdown({
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (closed || target === null) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the client clock is unknown until mount
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
