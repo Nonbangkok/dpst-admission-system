@@ -11,13 +11,19 @@ const LEGACY_ITERATIONS = 10000; // backward-compat for pre-existing "salt:hash"
 
 /**
  * Gets the client IP address from the request headers.
+ *
+ * Each proxy appends the address it saw to X-Forwarded-For, so only the last
+ * entries are trustworthy; anything before them can be forged by the client.
+ * Set TRUSTED_PROXY_HOPS when more than one proxy sits in front of the app.
  */
 export async function getClientIp(): Promise<string> {
   try {
     const headerList = await headers();
     const forwardedFor = headerList.get("x-forwarded-for");
     if (forwardedFor) {
-      return forwardedFor.split(",")[0].trim();
+      const ips = forwardedFor.split(",").map((ip) => ip.trim());
+      const hops = Math.max(1, Number(process.env.TRUSTED_PROXY_HOPS) || 1);
+      return ips[Math.max(0, ips.length - hops)];
     }
     return headerList.get("x-real-ip") || "127.0.0.1";
   } catch (error) {

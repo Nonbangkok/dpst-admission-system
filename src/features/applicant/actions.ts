@@ -94,6 +94,10 @@ function mapApplicationForClient(app: {
 }) {
   return {
     ...app,
+    // Never send credentials to the browser
+    passwordHash: undefined,
+    resetPin: undefined,
+    resetPinExpiresAt: undefined,
     gpax: app.gpax ? parseFloat(app.gpax) : null,
     mathGpa: app.mathGpa ? parseFloat(app.mathGpa) : null,
     scienceGpa: app.scienceGpa ? parseFloat(app.scienceGpa) : null,
@@ -182,7 +186,7 @@ export async function loginApplicant(nationalId: string, password?: string) {
     };
   }
 
-  // 3. Check for Legacy Account (no password set yet)
+  // 3. Legacy account (no password yet): the owner must set one via the emailed PIN
   if (!existingApp.passwordHash) {
     return {
       success: true,
@@ -328,58 +332,6 @@ export async function registerApplicant(input: {
       error: parseDatabaseError(error, "ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"),
     };
   }
-}
-
-/**
- * Claims a legacy account by setting a password for the first time.
- */
-export async function claimLegacyAccount(nationalId: string, password?: string) {
-  if (!password || password.length < 8) {
-    return {
-      success: false,
-      error: "รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร",
-    };
-  }
-
-  const existingApp = await db.query.applications.findFirst({
-    where: eq(applications.nationalId, nationalId),
-  });
-
-  if (!existingApp) {
-    return {
-      success: false,
-      error: "ไม่พบข้อมูลผู้สมัครในระบบ",
-    };
-  }
-
-  if (existingApp.passwordHash) {
-    return {
-      success: false,
-      error: "บัญชีนี้มีการตั้งรหัสผ่านไว้แล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านหลัก",
-    };
-  }
-
-  const hashedPassword = hashPassword(password);
-  await db
-    .update(applications)
-    .set({ passwordHash: hashedPassword, updatedAt: new Date() })
-    .where(eq(applications.nationalId, nationalId));
-
-  await setSession({ nationalId });
-
-  const appWithRelations = await db.query.applications.findFirst({
-    where: eq(applications.id, existingApp.id),
-    with: { grades: true, attachments: true },
-  });
-
-  const isLocked = ["ranked", "exported"].includes(existingApp.status);
-
-  return {
-    success: true,
-    isNew: false,
-    isLocked,
-    application: appWithRelations ? mapApplicationForClient(appWithRelations) : null,
-  };
 }
 
 /**
@@ -1000,7 +952,7 @@ export async function submitOrUpdateApplication(input: unknown) {
 
 /**
  * Retrieves the status detail of an application by National ID.
- * Doesn't require active session to search, but logs out full details only if authorized.
+ * Anyone can look up the status; personal details are returned only to the logged-in owner.
  */
 export async function getApplicationStatus(nationalId: string) {
   if (!validateThaiNationalId(nationalId)) {
@@ -1010,8 +962,8 @@ export async function getApplicationStatus(nationalId: string) {
     };
   }
 
-  // Public, unauthenticated lookup returns PII — throttle per IP to deter
-  // bulk scraping of the applicant database (lenient enough for real users).
+  // Public, unauthenticated lookup — throttle per IP to deter bulk probing of
+  // national IDs (lenient enough for real users).
   const ipAddress = await getClientIp();
   if (!checkInMemoryRateLimit(`status:${ipAddress}`, 30, 5 * 60 * 1000)) {
     return {
@@ -1034,9 +986,22 @@ export async function getApplicationStatus(nationalId: string) {
     };
   }
 
-  return {
+  const publicStatus = {
     success: true,
     status: app.status,
+    submittedAt: app.submittedAt?.toISOString() || app.createdAt.toISOString(),
+    reviewedAt: app.reviewedAt?.toISOString() || null,
+    rankedAt: app.rankedAt?.toISOString() || null,
+  };
+
+  const session = await getSession();
+  if (session?.nationalId !== nationalId) {
+    return { ...publicStatus, isOwner: false };
+  }
+
+  return {
+    ...publicStatus,
+    isOwner: true,
     firstName: app.firstName,
     lastName: app.lastName,
     title: app.title,
@@ -1048,9 +1013,6 @@ export async function getApplicationStatus(nationalId: string) {
     mathGpa: app.mathGpa ? parseFloat(app.mathGpa) : null,
     scienceGpa: app.scienceGpa ? parseFloat(app.scienceGpa) : null,
     englishGpa: app.englishGpa ? parseFloat(app.englishGpa) : null,
-    submittedAt: app.submittedAt?.toISOString() || app.createdAt.toISOString(),
-    reviewedAt: app.reviewedAt?.toISOString() || null,
-    rankedAt: app.rankedAt?.toISOString() || null,
     attachments: app.attachments.map((a) => ({
       id: a.id,
       documentType: a.documentType,

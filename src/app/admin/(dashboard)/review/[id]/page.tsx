@@ -31,6 +31,7 @@ export default async function AdminReviewDetailPage({ params }: PageProps) {
   // Fetch applicant, their course grades, and all associated secure documents
   const app = await db.query.applications.findFirst({
     where: eq(applications.id, appId),
+    columns: { passwordHash: false, resetPin: false, resetPinExpiresAt: false },
     with: {
       grades: true,
       attachments: true,

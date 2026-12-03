@@ -10,7 +10,6 @@ import { useRouter } from "next/navigation";
 import {
   loginApplicant,
   registerApplicant,
-  claimLegacyAccount,
   requestPasswordResetPin,
   resetPasswordWithPin,
   verifyResetPin,
@@ -81,7 +80,7 @@ export function useApplyFormController() {
   const [applicationStatus, setApplicationStatus] = useState<string | null>(null);
 
   // New authentication form states
-  const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "verify_pin" | "set_new_password" | "legacy">("login");
+  const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "verify_pin" | "set_new_password">("login");
   const [passwordInput, setPasswordInput] = useState<string>("");
   const [confirmPasswordInput, setConfirmPasswordInput] = useState<string>("");
   const [emailInput, setEmailInput] = useState<string>("");
@@ -434,7 +433,9 @@ export function useApplyFormController() {
       }
 
       if (res.isLegacy) {
-        setAuthMode("legacy");
+        setErrorMsg("บัญชีนี้ยังไม่ได้ตั้งรหัสผ่าน กรุณายืนยันตัวตนด้วยรหัส PIN ทางอีเมลเพื่อตั้งรหัสผ่าน");
+        setPasswordInput("");
+        setAuthMode("forgot");
         setLoading(false);
         return;
       }
@@ -588,40 +589,6 @@ export function useApplyFormController() {
       setAuthMode("login");
     } catch {
       setErrorMsg("เกิดข้อผิดพลาดในการเปลี่ยนรหัสผ่าน กรุณาลองใหม่อีกครั้ง");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleClaimLegacy = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passwordInput.length < 8) {
-      setErrorMsg("รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร");
-      return;
-    }
-    if (passwordInput !== confirmPasswordInput) {
-      setErrorMsg("รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน");
-      return;
-    }
-
-    setLoading(true);
-    setErrorMsg(null);
-
-    try {
-      const res = await claimLegacyAccount(nationalIdInput, passwordInput);
-      if (!res.success) {
-        setErrorMsg(res.error || "ตั้งรหัสผ่านไม่สำเร็จ");
-        setLoading(false);
-        return;
-      }
-
-      applyHydratedState(
-        nationalIdInput,
-        (res.application as unknown as ApplicationPayload | null) ?? null,
-        { step: 1, consentChecked: false }
-      );
-    } catch {
-      setErrorMsg("เกิดข้อผิดพลาดในการตั้งรหัสผ่าน กรุณาลองใหม่อีกครั้ง");
     } finally {
       setLoading(false);
     }
@@ -862,7 +829,6 @@ export function useApplyFormController() {
     handleRequestResetPin,
     handleVerifyPin,
     handleResetPassword,
-    handleClaimLegacy,
     handleFileUpload,
     handleFinalSubmit,
     nextStep,

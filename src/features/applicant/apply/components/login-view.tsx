@@ -46,7 +46,6 @@ export function LoginView() {
     handleRequestResetPin,
     handleVerifyPin,
     handleResetPassword,
-    handleClaimLegacy,
   } = useApplyForm();
 
   // Clear messages on transition
@@ -69,8 +68,6 @@ export function LoginView() {
         return "ยืนยันรหัส PIN";
       case "set_new_password":
         return "ตั้งรหัสผ่านใหม่";
-      case "legacy":
-        return "ตั้งรหัสผ่านเพื่อเปิดใช้งานบัญชี";
       case "login":
       default:
         return "สมัครออนไลน์โครงการ พสวท.";
@@ -87,8 +84,6 @@ export function LoginView() {
         return "กรุณากรอกรหัส PIN 6 หลักที่ได้รับทางอีเมล";
       case "set_new_password":
         return "กรุณาตั้งรหัสผ่านใหม่สำหรับเข้าใช้งานระบบ";
-      case "legacy":
-        return "พบข้อมูลประวัติสมัครของท่านแล้ว กรุณาตั้งรหัสผ่านสำหรับการล็อกอินเข้าถึงข้อมูลในครั้งถัดไป";
       case "login":
       default:
         return "ระบุเลขประจำตัวประชาชน 13 หลัก ร่วมกับรหัสผ่านเพื่อเข้าสู่หน้าใบสมัครของท่าน";
@@ -105,8 +100,6 @@ export function LoginView() {
         return handleVerifyPin(e);
       case "set_new_password":
         return handleResetPassword(e);
-      case "legacy":
-        return handleClaimLegacy(e);
       case "login":
       default:
         return handleLogin(e);
@@ -134,7 +127,7 @@ export function LoginView() {
         <CardContent className="pt-0">
           <form onSubmit={handleSubmit} className="space-y-4">
             
-            {/* National ID Input (Shown in login, register, forgot, legacy; hidden in verify_pin/set_new_password) */}
+            {/* National ID Input (Shown in login, register, forgot; hidden in verify_pin/set_new_password) */}
             {!["verify_pin", "set_new_password"].includes(authMode) && (
               <div className="space-y-1.5">
                 <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
@@ -146,7 +139,6 @@ export function LoginView() {
                     maxLength={13}
                     placeholder="กรอกเลขประจำตัวประชาชน"
                     value={nationalIdInput}
-                    disabled={authMode === "legacy"}
                     onChange={(e) =>
                       setNationalIdInput(e.target.value.replace(/[^0-9]/g, ""))
                     }
@@ -239,8 +231,8 @@ export function LoginView() {
               </div>
             )}
 
-            {/* Password Field (Login, Register, Reset, and Legacy setups) */}
-            {["login", "register", "set_new_password", "legacy"].includes(authMode) && (
+            {/* Password Field (Login, Register, and Reset) */}
+            {["login", "register", "set_new_password"].includes(authMode) && (
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center">
                   <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
@@ -275,8 +267,8 @@ export function LoginView() {
               </div>
             )}
 
-            {/* Confirm Password Field (Register, Reset, and Legacy setups) */}
-            {["register", "set_new_password", "legacy"].includes(authMode) && (
+            {/* Confirm Password Field (Register and Reset) */}
+            {["register", "set_new_password"].includes(authMode) && (
               <div className="space-y-1.5">
                 <Label className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
                   ยืนยันรหัสผ่านใหม่อีกครั้ง
@@ -319,7 +311,7 @@ export function LoginView() {
               disabled={
                 loading ||
                 (!["verify_pin", "set_new_password"].includes(authMode) && !isValidNationalId) ||
-                (["register", "set_new_password", "legacy"].includes(authMode) && passwordInput !== confirmPasswordInput)
+                (["register", "set_new_password"].includes(authMode) && passwordInput !== confirmPasswordInput)
               }
               className="w-full py-3.5 h-auto font-bold rounded-none gap-2 mt-4 transition-all bg-[#0b52a7] hover:bg-[#08407f]"
             >
@@ -333,7 +325,6 @@ export function LoginView() {
                     {authMode === "forgot" && "ขอรับรหัส PIN"}
                     {authMode === "verify_pin" && "ยืนยันรหัส PIN"}
                     {authMode === "set_new_password" && "ตั้งรหัสผ่านใหม่"}
-                    {authMode === "legacy" && "ตั้งรหัสผ่านเข้าใช้งาน"}
                   </span>
                   <ArrowRight className="h-4 w-4" />
                 </>

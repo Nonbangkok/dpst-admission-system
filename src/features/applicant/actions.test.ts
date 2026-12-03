@@ -28,6 +28,7 @@ import {
   resetPasswordWithPin,
 } from "./actions";
 import { hashPassword } from "@/server/auth/security";
+import { setSession, destroySession } from "@/server/auth/session";
 import { db } from "@/db";
 
 // Mock next/headers cookies and headers
@@ -166,6 +167,7 @@ describe("Applicant Actions", () => {
       vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
       const res = await loginApplicant("1200100412340", "correct-password");
       expect(res.success).toBe(true);
+      expect(JSON.stringify(res)).not.toContain(correctHash);
       expect(res.isLegacy).toBe(false);
       expect(res.isLocked).toBe(false);
     });
@@ -299,7 +301,7 @@ describe("Applicant Actions", () => {
   });
 
   describe("getApplicationStatus", () => {
-    it("returns application details including rejectionReason and timestamps", async () => {
+    it("returns full details only to the logged-in owner", async () => {
       const mockApp = {
         id: 99,
         status: "rejected",
@@ -322,13 +324,23 @@ describe("Applicant Actions", () => {
         ],
       };
 
-      vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
+      vi.mocked(db.query.applications.findFirst).mockResolvedValue(mockApp as never);
 
-      const res = await getApplicationStatus("1200100412340");
-      expect(res.success).toBe(true);
-      expect(res.status).toBe("rejected");
-      expect(res.rejectionReason).toBe("ภาพถ่าย ปพ.1 ไม่ชัดเจน กรุณาอัปโหลดใหม่");
-      expect(res.submittedAt).toBeDefined();
+      await setSession({ nationalId: "1200100412340" });
+      const owner = await getApplicationStatus("1200100412340");
+      expect(owner).toMatchObject({
+        success: true,
+        isOwner: true,
+        status: "rejected",
+        rejectionReason: "ภาพถ่าย ปพ.1 ไม่ชัดเจน กรุณาอัปโหลดใหม่",
+      });
+
+      const publicFields = ["success", "isOwner", "status", "submittedAt", "reviewedAt", "rankedAt"].sort();
+      await setSession({ nationalId: "1111111111119" });
+      expect(Object.keys(await getApplicationStatus("1200100412340")).sort()).toEqual(publicFields);
+      await destroySession();
+      expect(Object.keys(await getApplicationStatus("1200100412340")).sort()).toEqual(publicFields);
+      vi.mocked(db.query.applications.findFirst).mockReset();
     });
   });
 
