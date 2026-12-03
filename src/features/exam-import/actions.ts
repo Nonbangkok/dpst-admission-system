@@ -3,12 +3,13 @@
 import ExcelJS from "exceljs";
 import { db } from "@/db";
 import { examScores, applications } from "@/db/schema";
-import { inArray, or } from "drizzle-orm";
+import { inArray, ne, or } from "drizzle-orm";
 
 import { getAdminSession } from "@/server/auth/admin-session";
 import { revalidatePath } from "next/cache";
 import { recordAuditLog } from "@/server/auth/security";
 import { getErrorMessage } from "@/server/error-message";
+import { resolveScoreColumns } from "./lib/score-columns";
 
 export interface ParsedScoreRow {
   rowNum: number;
@@ -28,6 +29,8 @@ export interface PreflightResult {
   mismatchCount: number;
   rows: ParsedScoreRow[];
   error?: string;
+  /** Shown above the preview when the file could be read but needs a careful look. */
+  warning?: string;
 }
 
 export interface CommitScoreInput {
@@ -106,14 +109,16 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
       };
     }
 
-    // 3. Query all applications to match by announcementOrder
+    // 3. Query applications to match by announcementOrder. Drafts are left out: they can share
+    // an order with the real owner (the unique index excludes drafts), so their names would mislead.
     const allApps = await db
       .select({
         firstName: applications.firstName,
         lastName: applications.lastName,
         announcementOrder: applications.announcementOrder,
       })
-      .from(applications);
+      .from(applications)
+      .where(ne(applications.status, "draft"));
 
     // Create an announcement order map for fast lookups
     const appMap = new Map<number, string>();
@@ -123,25 +128,30 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
       }
     });
 
-    // 4. Map columns intelligently or fallback to standard col order
-    let examIdCol = 1;
-    let orderCol = 2;
-    let mathCol = 3;
-    let sciCol = 4;
+    // 4. Find the columns from the header row (refuses ambiguous headers instead of guessing)
+    const headerRow = worksheet.getRow(1);
+    const headers = Array.from({ length: Math.max(headerRow.cellCount, 4) }, (_, i) =>
+      readCell(headerRow.getCell(i + 1))
+    );
+    const resolved = resolveScoreColumns(headers);
+    if (!resolved.ok) {
+      return { success: false, totalRows: 0, matchedCount: 0, mismatchCount: 0, rows: [], error: resolved.error };
+    }
+    const { examId: examIdCol, announcementOrder: orderCol, mathScore: mathCol, scienceScore: sciCol } =
+      resolved.columns;
 
-    const firstRow = worksheet.getRow(1);
-    firstRow.eachCell((cell, colNumber) => {
-      const cellVal = cell.value?.toString().toLowerCase().trim() || "";
-      if (cellVal.includes("เลขประจำตัวสอบ") || cellVal.includes("exam_id") || cellVal.includes("exam id")) {
-        examIdCol = colNumber;
-      } else if (cellVal.includes("ลำดับประกาศ") || cellVal.includes("ลำดับ") || cellVal.includes("announcement_order") || cellVal.includes("order")) {
-        orderCol = colNumber;
-      } else if (cellVal.includes("คณิต") || cellVal.includes("math")) {
-        mathCol = colNumber;
-      } else if (cellVal.includes("วิทย์") || cellVal.includes("วิทยาศาสตร์") || cellVal.includes("science") || cellVal.includes("sci")) {
-        sciCol = colNumber;
-      }
-    });
+    // Without a header row the first student would be skipped as a header
+    if (resolved.usedDefaultOrder && Number.isInteger(Number(headers[orderCol - 1])) && headers[orderCol - 1] !== "") {
+      return {
+        success: false,
+        totalRows: 0,
+        matchedCount: 0,
+        mismatchCount: 0,
+        rows: [],
+        error:
+          "แถวที่ 1 ต้องเป็นหัวตาราง (เลขประจำตัวสอบ, ลำดับประกาศ, คะแนนคณิตศาสตร์, คะแนนวิทยาศาสตร์) กรุณาเพิ่มแถวหัวตารางแล้วอัปโหลดใหม่",
+      };
+    }
 
     const parsedRows: ParsedScoreRow[] = [];
     const problems: string[] = [];
@@ -154,10 +164,23 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
     worksheet.eachRow((row, rowNumber) => {
       if (rowNumber === 1) return; // Skip headers
 
-      // Skip entirely blank rows
+      // Skip only rows with nothing in any cell; a student row with a missing ID or order is reported
+      let rowHasValue = false;
+      row.eachCell((cell) => {
+        if (readCell(cell) !== "") rowHasValue = true;
+      });
+      if (!rowHasValue) return;
+
       const examId = readCell(row.getCell(examIdCol));
       const orderText = readCell(row.getCell(orderCol));
-      if (!examId || !orderText) return;
+      if (!examId) {
+        problems.push(`แถว ${rowNumber} ไม่มีเลขประจำตัวสอบ`);
+        return;
+      }
+      if (!orderText) {
+        problems.push(`แถว ${rowNumber} ไม่มีลำดับประกาศ`);
+        return;
+      }
 
       const announcementOrder = Number(orderText);
       const mathText = readCell(row.getCell(mathCol));
@@ -220,6 +243,9 @@ export async function parseExcelScoresAction(fileDataB64: string): Promise<Prefl
       matchedCount,
       mismatchCount,
       rows: parsedRows,
+      warning: resolved.usedDefaultOrder
+        ? "ไม่พบชื่อหัวตารางที่รู้จัก ระบบอ่านคอลัมน์ A-D ตามลำดับของเทมเพลต (เลขประจำตัวสอบ, ลำดับประกาศ, คะแนนคณิตศาสตร์, คะแนนวิทยาศาสตร์) กรุณาตรวจสอบตัวอย่างข้อมูลด้านล่างก่อนยืนยัน"
+        : undefined,
     };
   } catch (error: unknown) {
     console.error("Excel Preflight Parser Error:", error);

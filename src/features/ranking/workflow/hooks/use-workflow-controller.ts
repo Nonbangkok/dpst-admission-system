@@ -7,9 +7,11 @@ import {
   getRankedApplicantsAction,
   resetWorkflowAction,
   runRankingAction,
-  toggleRegistrationClosedAction,
+  setRegistrationClosedAction,
+  type RankingChecklist,
 } from "@/features/ranking/actions";
 import type { SystemSettings } from "@/lib/system-settings";
+import type { RegistrationSummary } from "@/lib/registration-window";
 import type { RankedApplicantRecord } from "@/features/ranking/workflow/types";
 
 const EXCEL_MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -47,16 +49,30 @@ function filterRankedApplicants(applicants: RankedApplicantRecord[], query: stri
   });
 }
 
+/** The confirmation text for running the ranking despite checklist warnings, or null if there are none. */
+export function describeChecklistWarnings(checklist: RankingChecklist): string | null {
+  const lines: string[] = [];
+  if (checklist.unreviewedCount > 0) {
+    lines.push(`- มีใบสมัครที่ยื่นแล้วแต่ยังไม่ได้ตรวจสอบ ${checklist.unreviewedCount} คน (จะไม่ถูกนำมาจัดอันดับ)`);
+  }
+  if (checklist.missingScoreCount > 0) {
+    lines.push(`- มีผู้สมัครที่อนุมัติแล้วแต่ไม่มีคะแนนสอบ ${checklist.missingScoreCount} คน (จะถูกคิดคะแนนเป็น 0)`);
+  }
+  return lines.length > 0 ? lines.join("\n") : null;
+}
+
 export type WorkflowController = {
   isPending: boolean;
   settings: SystemSettings;
+  registration: RegistrationSummary;
   searchQuery: string;
   setSearchQuery: (value: string) => void;
   rankedList: RankedApplicantRecord[];
   filteredApplicants: RankedApplicantRecord[];
   errorMessage: string | null;
   successMessage: string | null;
-  handleToggleRegistration: () => void;
+  handleCloseRegistration: () => void;
+  handleReopenRegistration: (newDeadlineLocal: string) => void;
   handleRunRanking: () => void;
   handleExportExcel: () => void;
   handleResetWorkflow: () => void;
@@ -64,11 +80,13 @@ export type WorkflowController = {
 
 export function useWorkflowController(
   initialSettings: SystemSettings,
+  initialRegistration: RegistrationSummary,
   initialRanked: RankedApplicantRecord[],
 ): WorkflowController {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [settings, setSettings] = useState<SystemSettings>(initialSettings);
+  const [registration, setRegistration] = useState<RegistrationSummary>(initialRegistration);
   const [rankedList, setRankedList] = useState<RankedApplicantRecord[]>(initialRanked);
   const [searchQuery, setSearchQuery] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -79,22 +97,23 @@ export function useWorkflowController(
     setSuccessMessage(null);
   };
 
-  const handleToggleRegistration = () => {
+  const updateRegistration = (closed: boolean, newDeadlineIso: string | null) => {
     resetMessages();
 
     startTransition(async () => {
       try {
-        const result = await toggleRegistrationClosedAction();
-        if (!result.success || !result.settings) {
-          setErrorMessage("เกิดข้อผิดพลาดในการปรับปรุงสถานะการรับสมัคร");
+        const result = await setRegistrationClosedAction(closed, newDeadlineIso);
+        if (!result.success || !result.settings || !result.registration) {
+          setErrorMessage(result.error || "เกิดข้อผิดพลาดในการปรับปรุงสถานะการรับสมัคร");
           return;
         }
 
         setSettings(result.settings);
+        setRegistration(result.registration);
         setSuccessMessage(
-          result.settings.isRegistrationClosed
+          closed
             ? "ปิดระบบรับสมัครออนไลน์เรียบร้อยแล้ว (ล็อกการยื่น/แก้ไขข้อมูลทั้งหมด)"
-            : "เปิดระบบรับสมัครออนไลน์อีกครั้งเรียบร้อยแล้ว",
+            : `ปลดล็อกระบบรับสมัครแล้ว สถานะปัจจุบัน: ${result.registration.description}`,
         );
         router.refresh();
       } catch (error: unknown) {
@@ -103,12 +122,36 @@ export function useWorkflowController(
     });
   };
 
+  const handleCloseRegistration = () => updateRegistration(true, null);
+
+  const handleReopenRegistration = (newDeadlineLocal: string) => {
+    const deadline = newDeadlineLocal ? new Date(newDeadlineLocal) : null;
+    if (deadline && Number.isNaN(deadline.getTime())) {
+      setErrorMessage("รูปแบบวันปิดรับสมัครใหม่ไม่ถูกต้อง");
+      return;
+    }
+    updateRegistration(false, deadline ? deadline.toISOString() : null);
+  };
+
   const handleRunRanking = () => {
     resetMessages();
 
     startTransition(async () => {
       try {
-        const result = await runRankingAction();
+        let result = await runRankingAction();
+
+        if (!result.success && result.needsConfirmation && result.checklist) {
+          const warnings = describeChecklistWarnings(result.checklist);
+          const confirmed = confirm(
+            `พบรายการที่ควรตรวจสอบก่อนจัดอันดับ:\n\n${warnings}\n\nต้องการจัดอันดับต่อทั้งที่มีรายการข้างต้นใช่หรือไม่?`,
+          );
+          if (!confirmed) {
+            setErrorMessage("ยกเลิกการจัดอันดับ กรุณาตรวจสอบรายการในแผงตรวจสอบก่อนจัดอันดับ");
+            router.refresh();
+            return;
+          }
+          result = await runRankingAction({ confirmWarnings: true });
+        }
 
         if (!result.success) {
           setErrorMessage(result.error || "เกิดข้อผิดพลาดในการประมวลผลจัดอันดับ");
@@ -175,7 +218,14 @@ export function useWorkflowController(
         }
 
         setRankedList([]);
-        setSuccessMessage("ระบบรับสมัครและจัดอันดับถูกย้อนกลับสู่สถานะเปิดใบสมัครเสร็จสิ้น");
+        if (result.registration) {
+          setRegistration(result.registration);
+        }
+        setSuccessMessage(
+          `รีเซ็ตเฟสระบบเรียบร้อยแล้ว ปลดล็อกการรับสมัครและล้างผลการจัดอันดับ สถานะการรับสมัครปัจจุบัน: ${
+            result.registration?.description ?? "-"
+          }`,
+        );
         router.refresh();
       } catch (error: unknown) {
         setErrorMessage(readErrorMessage(error, "เกิดข้อผิดพลาดในการรีเซ็ตระบบรับสมัคร"));
@@ -188,13 +238,15 @@ export function useWorkflowController(
   return {
     isPending,
     settings,
+    registration,
     searchQuery,
     setSearchQuery,
     rankedList,
     filteredApplicants,
     errorMessage,
     successMessage,
-    handleToggleRegistration,
+    handleCloseRegistration,
+    handleReopenRegistration,
     handleRunRanking,
     handleExportExcel,
     handleResetWorkflow,

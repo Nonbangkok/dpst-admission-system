@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
 } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -29,8 +30,11 @@ import {
   clearDraftFromStorage,
   shouldPreferLocalDraft,
   loadEligibilityDraft,
+  clearEligibilityDraft,
   type ApplyDraftSnapshot,
 } from "../lib/draft-storage";
+import { prepareUploadFile } from "../lib/prepare-upload";
+import { setStatusHandoff } from "@/features/applicant/status/status-handoff";
 import { buildApplicationSubmitPayload } from "../lib/submit-payload";
 import { SCHOOL_LIST } from "@/features/applicant/schools";
 import { isValidNationalId as validateNationalId } from "@/lib/national-id";
@@ -63,14 +67,35 @@ import type {
   AddressDbRow,
   ClientGpas,
   UploadSlotKey,
+  DraftSaveState,
 } from "../types";
 import { formStyles } from "../form-ui";
+
+function serializeFormData(data: {
+  personal: PersonalForm;
+  contactAddress: ContactAddressForm;
+  school: SchoolForm;
+  gpaxInput: string;
+  grades: GradeRow[];
+}): string {
+  return JSON.stringify({
+    ...data,
+    // Changed on its own through changeRecoveryEmail, so not an unsent application edit
+    contactAddress: { ...data.contactAddress, email: "" },
+    // Inputs hold strings while loaded data holds numbers
+    grades: data.grades.map((g) => ({ ...g, credit: String(g.credit), grade: String(g.grade) })),
+  });
+}
 
 export function useApplyFormController() {
   const router = useRouter();
 
   const [sessionRestoring, setSessionRestoring] = useState(true);
-  const [draftSaving, setDraftSaving] = useState(false);
+  const [draftSave, setDraftSave] = useState<DraftSaveState>({ status: "idle" });
+  // Server `updatedAt` of this browser's last successful autosave (see shouldPreferLocalDraft)
+  const serverSyncedAtRef = useRef<string | null>(null);
+  // Only the newest autosave response may update the indicator
+  const saveRequestRef = useRef(0);
   const [step, setStepState] = useState<number>(0);
   const [nationalIdInput, setNationalIdInput] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
@@ -78,6 +103,9 @@ export function useApplyFormController() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [applicationStatus, setApplicationStatus] = useState<string | null>(null);
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+  // Form data as loaded, to tell whether a sent application has unsent edits
+  const [loadedFormKey, setLoadedFormKey] = useState<string>("");
 
   // New authentication form states
   const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "verify_pin" | "set_new_password">("login");
@@ -185,6 +213,9 @@ export function useApplyFormController() {
       const local = loadDraftFromStorage(nationalId);
       const preferLocal = shouldPreferLocalDraft(local, server.serverUpdatedAt);
       const merged = mergeWithLocalDraft(server, local, preferLocal);
+      serverSyncedAtRef.current = preferLocal
+        ? local?.serverSyncedAt ?? null
+        : server.serverUpdatedAt;
 
       // Seed grades/GPAX from the public eligibility pre-check if the applicant
       // hasn't entered any grades yet, so they don't have to re-type them.
@@ -199,9 +230,23 @@ export function useApplyFormController() {
           if (elig.gpaxInput) seededGpax = elig.gpaxInput;
         }
       }
+      // The pre-check is not tied to an account: drop it once read so the next student
+      // on a shared computer doesn't get these grades.
+      clearEligibilityDraft();
 
       setNationalIdInput(nationalId);
       setApplicationStatus(app?.status || null);
+      setRejectionReason(app?.status === "rejected" ? app.rejectionReason || null : null);
+      setLoadedFormKey(
+        serializeFormData({
+          personal: server.personal,
+          contactAddress: server.contactAddress,
+          school: server.school,
+          gpaxInput: server.gpaxInput,
+          grades: server.grades,
+        })
+      );
+      setDraftSave({ status: "idle" });
       setPersonal(merged.personal);
       setContactAddress(merged.contactAddress);
       setSchool(merged.school);
@@ -226,6 +271,7 @@ export function useApplyFormController() {
         grades: seededGrades,
         consentChecked: options?.consentChecked ?? merged.consentChecked,
         savedAt: new Date().toISOString(),
+        serverSyncedAt: serverSyncedAtRef.current,
       });
     },
     [setStep]
@@ -241,8 +287,22 @@ export function useApplyFormController() {
       grades,
       consentChecked,
       savedAt: new Date().toISOString(),
+      serverSyncedAt: serverSyncedAtRef.current,
     };
   }, [step, personal, contactAddress, school, gpaxInput, grades, consentChecked]);
+
+  // Draft and rejected applications are saved to the server; sent ones only keep
+  // unsent edits in this browser until the applicant submits them for review.
+  const canSaveToServer =
+    !applicationStatus || applicationStatus === "draft" || applicationStatus === "rejected";
+
+  const hasUnsentEdits = useMemo(
+    () =>
+      !canSaveToServer &&
+      !!loadedFormKey &&
+      serializeFormData({ personal, contactAddress, school, gpaxInput, grades }) !== loadedFormKey,
+    [canSaveToServer, loadedFormKey, personal, contactAddress, school, gpaxInput, grades]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -258,7 +318,8 @@ export function useApplyFormController() {
         }
 
         if (res.isLocked) {
-          router.replace(`/status?nationalId=${res.nationalId}`);
+          setStatusHandoff(res.nationalId);
+          router.replace("/status");
           return;
         }
 
@@ -285,9 +346,14 @@ export function useApplyFormController() {
     saveDraftToStorage(nationalIdInput, snapshot);
 
     const timer = setTimeout(async () => {
-      setDraftSaving(true);
+      if (!canSaveToServer) {
+        setDraftSave({ status: "local" });
+        return;
+      }
+      const requestId = ++saveRequestRef.current;
+      setDraftSave({ status: "saving" });
       try {
-        await saveApplicationDraft({
+        const res = await saveApplicationDraft({
           step,
           personal,
           contactAddress,
@@ -295,10 +361,32 @@ export function useApplyFormController() {
           gpaxInput,
           grades,
         });
+        if (requestId !== saveRequestRef.current) return;
+        if (!res.success) {
+          setDraftSave({
+            status: "error",
+            message: ("error" in res && res.error) || "บันทึกแบบร่างไม่สำเร็จ",
+          });
+          return;
+        }
+        if (!res.savedAt) {
+          setDraftSave({ status: "local" });
+          return;
+        }
+        serverSyncedAtRef.current = res.savedAt;
+        const current = loadDraftFromStorage(nationalIdInput);
+        if (current) saveDraftToStorage(nationalIdInput, { ...current, serverSyncedAt: res.savedAt });
+        setDraftSave({
+          status: "saved",
+          savedAt: res.savedAt,
+          warning: "warning" in res ? res.warning : undefined,
+        });
       } catch {
-        // localStorage already has backup
-      } finally {
-        setDraftSaving(false);
+        if (requestId !== saveRequestRef.current) return;
+        setDraftSave({
+          status: "error",
+          message: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ ข้อมูลยังเก็บไว้ในเครื่องนี้ชั่วคราว",
+        });
       }
     }, 1500);
 
@@ -314,6 +402,7 @@ export function useApplyFormController() {
     grades,
     consentChecked,
     buildDraftSnapshot,
+    canSaveToServer,
   ]);
 
   const [addressDb, setAddressDb] = useState<AddressDbRow[]>([]);
@@ -441,7 +530,8 @@ export function useApplyFormController() {
       }
 
       if (res.isLocked) {
-        router.push(`/status?nationalId=${nationalIdInput}`);
+        setStatusHandoff(nationalIdInput);
+        router.push("/status");
         return;
       }
 
@@ -598,33 +688,43 @@ export function useApplyFormController() {
     e: React.ChangeEvent<HTMLInputElement>,
     type: UploadSlotKey
   ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      alert("ขนาดไฟล์ต้องไม่เกิน 5MB");
-      return;
-    }
-
-    const docMap = {
-      photo: "photo",
-      transcriptFront: "transcript",
-      transcriptBack: "transcript",
-      idCard: "id_card",
-    };
-
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("documentType", docMap[type]);
-    formData.append("isTranscriptBack", String(type === "transcriptBack"));
-
-    const oldAttach = attachmentsList[type];
-    if (oldAttach) {
-      formData.append("replaceId", oldAttach.id.toString());
-    }
+    const input = e.target;
+    const picked = input.files?.[0];
+    // Reset so picking the same (corrected) file again still fires `change`
+    input.value = "";
+    if (!picked) return;
 
     setLoading(true);
     try {
+      // Phone photos are often over the limit: shrink images before uploading
+      const file = await prepareUploadFile(picked);
+
+      if (file.size > 5 * 1024 * 1024) {
+        alert(
+          file.type === "application/pdf"
+            ? "ขนาดไฟล์ PDF ต้องไม่เกิน 5MB กรุณาลดขนาดไฟล์หรืออัปโหลดเป็นรูปภาพแทน"
+            : "ขนาดไฟล์ต้องไม่เกิน 5MB"
+        );
+        return;
+      }
+
+      const docMap = {
+        photo: "photo",
+        transcriptFront: "transcript",
+        transcriptBack: "transcript",
+        idCard: "id_card",
+      };
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("documentType", docMap[type]);
+      formData.append("isTranscriptBack", String(type === "transcriptBack"));
+
+      const oldAttach = attachmentsList[type];
+      if (oldAttach) {
+        formData.append("replaceId", oldAttach.id.toString());
+      }
+
       const uploadRes = await fetch("/api/upload", {
         method: "POST",
         body: formData,
@@ -678,15 +778,19 @@ export function useApplyFormController() {
       if (!res.success) {
         setErrorMsg(res.error || "เกิดข้อผิดพลาดในการบันทึกใบสมัคร");
         setSubmitting(false);
+        // The message is shown above the form, out of view from the submit button
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
 
       clearDraftFromStorage(nationalIdInput);
       await logoutApplicant();
-      router.push(`/status?nationalId=${nationalIdInput}`);
+      setStatusHandoff(nationalIdInput);
+      router.push("/status");
     } catch {
       setErrorMsg("ไม่สามารถส่งข้อมูลได้เนื่องจากเครือข่ายขัดข้อง กรุณาลองใหม่อีกครั้ง");
       setSubmitting(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
@@ -734,8 +838,49 @@ export function useApplyFormController() {
 
   const handleLogout = async () => {
     const id = nationalIdInput;
+
+    if (canSaveToServer) {
+      // Save the latest changes first; the browser copy is removed below.
+      let saveError: string | null = null;
+      try {
+        const res = await saveApplicationDraft({
+          step,
+          personal,
+          contactAddress,
+          school,
+          gpaxInput,
+          grades,
+        });
+        if (!res.success) saveError = ("error" in res && res.error) || "บันทึกแบบร่างไม่สำเร็จ";
+      } catch {
+        saveError = "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้";
+      }
+      if (
+        saveError &&
+        !window.confirm(
+          `บันทึกข้อมูลล่าสุดลงระบบไม่สำเร็จ: ${saveError}\n\nหากออกจากระบบตอนนี้ ข้อมูลที่ยังไม่ได้บันทึกจะหายไป ต้องการออกจากระบบหรือไม่?`
+        )
+      ) {
+        return;
+      }
+    } else if (
+      hasUnsentEdits &&
+      !window.confirm(
+        "คุณแก้ไขใบสมัครแต่ยังไม่ได้กด \"ส่งบันทึกการแก้ไขใบสมัคร\" การแก้ไขเหล่านี้ยังไม่ถูกส่งให้เจ้าหน้าที่ และจะถูกลบออกจากเครื่องนี้เมื่อออกจากระบบ\n\nต้องการออกจากระบบโดยไม่ส่งการแก้ไขหรือไม่?"
+      )
+    ) {
+      return;
+    }
+
     clearDraftFromStorage(id);
+    clearEligibilityDraft();
     await logoutApplicant();
+    // Ignore any autosave still in flight
+    saveRequestRef.current++;
+    serverSyncedAtRef.current = null;
+    setDraftSave({ status: "idle" });
+    setRejectionReason(null);
+    setLoadedFormKey("");
     setStep(0);
     setNationalIdInput("");
     setApplicationStatus(null);
@@ -777,7 +922,9 @@ export function useApplyFormController() {
 
   return {
     sessionRestoring,
-    draftSaving,
+    draftSave,
+    hasUnsentEdits,
+    rejectionReason,
     step,
     setStep,
     nationalIdInput,

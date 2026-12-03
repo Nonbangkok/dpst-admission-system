@@ -5,16 +5,20 @@ import { db } from "@/db";
 import { applications } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import ReviewCanvas from "@/features/admin-review/components/review-canvas";
+import { parseQueueFilters, queueQueryString } from "@/features/admin-review/queue-params";
+import { findNextInQueue } from "@/features/admin-review/queue";
 
 export const revalidate = 0; // Disable static cache for absolute precision
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 interface PageProps {
   params: Params;
+  searchParams: SearchParams;
 }
 
-export default async function AdminReviewDetailPage({ params }: PageProps) {
+export default async function AdminReviewDetailPage({ params, searchParams }: PageProps) {
   // Layouts don't protect page data: check the session before any data access
   const session = await getAdminSession();
   if (!session) {
@@ -42,5 +46,16 @@ export default async function AdminReviewDetailPage({ params }: PageProps) {
     return notFound();
   }
 
-  return <ReviewCanvas application={app} />;
+  // Keep the reviewer's queue (filters + page) for "back" and "next application"
+  const filters = parseQueueFilters(await searchParams);
+  const filterQuery = queueQueryString({ q: filters.q, status: filters.status });
+  const nextId = await findNextInQueue(app.id, filters);
+
+  return (
+    <ReviewCanvas
+      application={app}
+      backHref={`/admin/review${queueQueryString(filters)}`}
+      nextHref={nextId === null ? null : `/admin/review/${nextId}${filterQuery}`}
+    />
+  );
 }

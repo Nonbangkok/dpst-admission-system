@@ -2,8 +2,8 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { CalendarClock } from "lucide-react";
-import { getSystemSettings } from "@/lib/system-settings";
-import { isRegistrationClosed } from "@/lib/registration-window";
+import { getAcademicYear, getSystemSettings } from "@/lib/system-settings";
+import { summarizeRegistration } from "@/lib/registration-window";
 import DashboardWrapper from "../dashboard-wrapper";
 import SettingsClient from "./settings-client";
 
@@ -21,12 +21,14 @@ export default async function AdminSettingsPage() {
   return (
     <DashboardWrapper
       title="ตั้งค่าการรับสมัคร"
-      subtitle="กำหนดวันปิดรับสมัครที่ใช้แสดงนาฬิกานับถอยหลังในหน้ารับสมัคร"
+      subtitle="กำหนดวันเปิด/ปิดรับสมัคร และปีการศึกษาที่แสดงในเว็บไซต์และใบสมัคร"
       icon={CalendarClock}
     >
       <SettingsClient
+        registrationOpenAt={settings.registrationOpenAt ?? null}
         registrationCloseAt={settings.registrationCloseAt ?? null}
-        isRegistrationClosed={isRegistrationClosed(settings)}
+        registration={summarizeRegistration(settings)}
+        academicYear={getAcademicYear(settings)}
       />
     </DashboardWrapper>
   );

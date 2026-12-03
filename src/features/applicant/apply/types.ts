@@ -66,3 +66,11 @@ export type ClientGpas = {
   isEligible: boolean;
   errors: string[];
 };
+
+/** What the autosave indicator shows. "local" = a sent application whose edits stay in this browser. */
+export type DraftSaveState =
+  | { status: "idle" }
+  | { status: "saving" }
+  | { status: "saved"; savedAt: string; warning?: string }
+  | { status: "error"; message: string }
+  | { status: "local" };

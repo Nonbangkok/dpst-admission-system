@@ -4,6 +4,12 @@ const nextConfig: NextConfig = {
   /* config options here */
   allowedDevOrigins: ["*.ngrok-free.app", "*.ngrok.io"],
   poweredByHeader: false,
+  experimental: {
+    serverActions: {
+      // Score Excel files go through a server action; the 1 MB default is too small.
+      bodySizeLimit: "3mb",
+    },
+  },
   async headers() {
     return [
       {

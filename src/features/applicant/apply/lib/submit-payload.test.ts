@@ -13,8 +13,8 @@ describe("buildApplicationSubmitPayload", () => {
       },
       contactAddress: {
         email: "student@example.com",
-        phone: "0812345678",
-        guardianPhone: "0899999999",
+        phone: "081-234-5678",
+        guardianPhone: "089 999 9999",
         addressNo: "12",
         addressMoo: "",
         addressSoi: "",
@@ -38,6 +38,8 @@ describe("buildApplicationSubmitPayload", () => {
 
     expect(payload.announcementOrder).toBe(7);
     expect(payload.gpax).toBe(3.25);
+    expect(payload.phone).toBe("0812345678");
+    expect(payload.guardianPhone).toBe("0899999999");
     expect(payload.grades).toEqual([
       {
         subjectGroup: "math",

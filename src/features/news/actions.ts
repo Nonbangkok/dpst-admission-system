@@ -45,7 +45,8 @@ export interface NewsPost {
 export async function getNewsPosts() {
   try {
     const posts = await db.query.newsPosts.findMany({
-      orderBy: [desc(newsPosts.publishedAt)],
+      // publishedAt is a date at midnight: newest-created first among posts of the same day
+      orderBy: [desc(newsPosts.publishedAt), desc(newsPosts.createdAt), desc(newsPosts.id)],
       with: {
         images: {
           orderBy: (newsImages, { asc }) => [asc(newsImages.orderIndex)],
@@ -81,7 +82,8 @@ export async function createNewsPost(
   newsType: string,
   publishedAt: string,
   content: string,
-  images: NewsPostImageInput[]
+  images: NewsPostImageInput[],
+  isPinned: boolean = false
 ) {
   const session = await getAdminSession();
   if (!session || session.role !== "admin") {
@@ -93,12 +95,18 @@ export async function createNewsPost(
 
   try {
     const result = await db.transaction(async (tx) => {
+      // Only one post is pinned: pinning this one unpins the others
+      if (isPinned) {
+        await tx.update(newsPosts).set({ isPinned: false }).where(eq(newsPosts.isPinned, true));
+      }
+
       const [insertedPost] = await tx
         .insert(newsPosts)
         .values({
           title: title.trim(),
           newsType: newsType as (typeof NEWS_TYPES)[number],
           publishedAt: new Date(publishedAt),
+          isPinned,
           content: content.trim(),
           createdAt: new Date(),
           updatedAt: new Date(),

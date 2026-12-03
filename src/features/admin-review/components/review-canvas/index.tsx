@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle, BadgeAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle, BadgeAlert, RefreshCw } from "lucide-react";
 import { Application } from "../../types";
 import { useReviewCanvasController } from "../../hooks/use-review-canvas-controller";
 import { ApplicantProfilePanel } from "./applicant-profile-panel";
@@ -11,16 +12,27 @@ import { GradeEditorTable } from "./grade-editor-table";
 import { AttachmentViewer } from "./attachment-viewer";
 import { ReviewActionPanel } from "./review-action-panel";
 import { RejectDialog } from "./reject-dialog";
+import { ApplicantContactPanel } from "./applicant-contact-panel";
+import { ApplicantCorrectionPanel } from "./applicant-correction-panel";
+import { AccountToolsPanel } from "./account-tools-panel";
 
 interface ReviewCanvasProps {
   application: Application;
+  /** Review list with the reviewer's filters and page kept */
+  backHref: string;
+  /** Next application in the same filtered queue, if any */
+  nextHref: string | null;
 }
 
-export default function ReviewCanvas({ application }: ReviewCanvasProps) {
+export default function ReviewCanvas({ application, backHref, nextHref }: ReviewCanvasProps) {
   const router = useRouter();
   const {
     isReadOnly,
     isChanged,
+    hasConflict,
+    loadedVersion,
+    adoptVersion,
+    reloadLatest,
     isRejectModalOpen,
     setIsRejectModalOpen,
     rejectReason,
@@ -30,6 +42,10 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
     isRejecting,
     actionError,
     actionSuccess,
+    needsLogin,
+    reportSuccess,
+    reportError,
+    reportThrown,
     liveAverages,
     semesterGrades,
     handleGradeChange,
@@ -45,7 +61,7 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
         {/* Left Side: Back button & Applicant metadata */}
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.push("/admin/review")}
+            onClick={() => router.push(backHref)}
             className="p-2 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 rounded-none transition-all cursor-pointer"
             title="กลับไปหน้ารายชื่อ"
           >
@@ -67,7 +83,27 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
             >
               {actionSuccess ? <CheckCircle className="h-4 w-4" /> : <BadgeAlert className="h-4 w-4" />}
               <span>{actionSuccess || actionError}</span>
+              {!actionSuccess && needsLogin && (
+                <a href="/admin/login" className="underline font-black whitespace-nowrap">
+                  เข้าสู่ระบบใหม่
+                </a>
+              )}
             </div>
+          )}
+
+          {nextHref && (
+            <Link
+              href={nextHref}
+              onClick={(e) => {
+                if (isChanged && !confirm("มีการแก้ไขผลการเรียนที่ยังไม่ได้บันทึก ต้องการไปยังใบสมัครถัดไปโดยไม่บันทึกหรือไม่?")) {
+                  e.preventDefault();
+                }
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 bg-[#0b52a7]/10 hover:bg-[#0b52a7]/20 dark:bg-blue-950/30 text-[#0b52a7] dark:text-blue-400 text-xs font-bold transition-all"
+            >
+              <span>ใบสมัครถัดไป</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           )}
 
           {/* Status bubble */}
@@ -111,10 +147,28 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden w-full">
         {/* Left Side: scrollable forms and edit grades */}
         <div className="w-full md:w-1/2 overflow-y-auto p-6 space-y-6 border-r border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/20">
+          {hasConflict && (
+            <div className="p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-900/40 text-xs text-amber-800 dark:text-amber-300 space-y-2">
+              <p className="font-bold">
+                ผู้สมัครแก้ไขใบสมัครนี้ระหว่างที่คุณกำลังแก้ไขผลการเรียน การแก้ไขบนหน้าจอยังไม่ได้บันทึกและอ้างอิงข้อมูลชุดเก่า
+              </p>
+              <button
+                type="button"
+                onClick={reloadLatest}
+                className="flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                ทิ้งการแก้ไขและโหลดข้อมูลล่าสุด
+              </button>
+            </div>
+          )}
+
           <GpaSummaryPanel
             liveAverages={liveAverages}
             rejectionReason={application.rejectionReason}
           />
+
+          <ApplicantContactPanel application={application} />
 
           <GradeEditorTable
             semesterGrades={semesterGrades}
@@ -134,6 +188,25 @@ export default function ReviewCanvas({ application }: ReviewCanvasProps) {
               openRejectModal={() => setIsRejectModalOpen(true)}
             />
           )}
+
+          <ApplicantCorrectionPanel
+            key={new Date(application.updatedAt).getTime()}
+            application={application}
+            loadedVersion={loadedVersion}
+            disabled={!["submitted", "approved", "rejected"].includes(application.status) || hasConflict}
+            onVersionChange={adoptVersion}
+            reportSuccess={reportSuccess}
+            reportError={reportError}
+            reportThrown={reportThrown}
+          />
+
+          <AccountToolsPanel
+            application={application}
+            onVersionChange={adoptVersion}
+            reportSuccess={reportSuccess}
+            reportError={reportError}
+            reportThrown={reportThrown}
+          />
         </div>
 
         {/* Right Side: scrollable transcript viewer and image controls */}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CalendarClock, Lock } from "lucide-react";
+import { formatThaiDateTime, type RegistrationPhase } from "@/lib/registration-window";
 
 function getRemaining(target: number) {
   const diff = Math.max(0, target - Date.now());
@@ -13,30 +14,44 @@ function getRemaining(target: number) {
   };
 }
 
+function toTime(iso: string | null): number | null {
+  const parsed = iso ? new Date(iso).getTime() : NaN;
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
 export function RegistrationCountdown({
   deadline,
-  closed,
+  openAt,
+  initialPhase,
 }: {
   deadline: string | null;
-  closed: boolean;
+  openAt: string | null;
+  /** The phase when the server rendered the page; the client clock takes over after mount. */
+  initialPhase: RegistrationPhase;
 }) {
-  const parsed = deadline ? new Date(deadline).getTime() : NaN;
-  const target = Number.isNaN(parsed) ? null : parsed;
+  const deadlineTime = toTime(deadline);
+  const openTime = toTime(openAt);
+  const closedManually = initialPhase === "closed_manually";
 
   // `now` stays null until mounted to avoid SSR/CSR hydration mismatch.
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    if (closed || target === null) return;
+    if (closedManually || (deadlineTime === null && openTime === null)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the client clock is unknown until mount
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [closed, target]);
+  }, [closedManually, deadlineTime, openTime]);
 
-  const isOver = target !== null && now !== null && now >= target;
+  let phase = initialPhase;
+  if (!closedManually && now !== null) {
+    if (openTime !== null && now < openTime) phase = "not_open_yet";
+    else if (deadlineTime !== null && now >= deadlineTime) phase = "closed_by_deadline";
+    else phase = "open";
+  }
 
   // Manually closed or the deadline has passed
-  if (closed || isOver) {
+  if (phase === "closed_manually" || phase === "closed_by_deadline") {
     return (
       <div className="flex items-center gap-3 border border-rose-200 dark:border-rose-900/50 border-l-4 border-l-rose-500 bg-rose-50/70 dark:bg-rose-950/20 p-4">
         <Lock className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0" />
@@ -50,7 +65,10 @@ export function RegistrationCountdown({
     );
   }
 
-  // No deadline configured → render nothing
+  const notOpenYet = phase === "not_open_yet" && openTime !== null;
+  const target = notOpenYet ? openTime : deadlineTime;
+
+  // Open with no deadline configured → render nothing
   if (target === null) return null;
 
   const r = now !== null ? getRemaining(target) : null;
@@ -60,13 +78,8 @@ export function RegistrationCountdown({
     { label: "นาที", value: r?.m },
     { label: "วินาที", value: r?.s },
   ];
-  const deadlineLabel = new Date(target).toLocaleDateString("th-TH", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  // A fixed time zone, so the server and the browser render the same text
+  const targetLabel = formatThaiDateTime(new Date(target).toISOString());
 
   return (
     <div className="border border-l-4 border-[#0b52a7] border-l-yellow-400 bg-[#0b52a7] text-white shadow-sm">
@@ -75,9 +88,11 @@ export function RegistrationCountdown({
           <CalendarClock className="h-6 w-6 text-yellow-400 shrink-0" />
           <div>
             <p className="text-[10px] font-black tracking-[0.15em] text-yellow-400 uppercase">
-              เหลือเวลารับสมัครอีก
+              {notOpenYet ? "ยังไม่เปิดรับสมัคร · จะเปิดรับสมัครในอีก" : "เหลือเวลารับสมัครอีก"}
             </p>
-            <p className="text-xs text-white/70">ปิดรับ {deadlineLabel} น.</p>
+            <p className="text-xs text-white/70">
+              {notOpenYet ? `เปิดรับสมัคร ${targetLabel}` : `ปิดรับ ${targetLabel}`}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">

@@ -55,7 +55,7 @@ export function ReviewActionPanel({
         </button>
 
         {/* Approve applicant */}
-        {status !== "approved" && (
+        {status === "submitted" && (
           <button
             onClick={handleApprove}
             disabled={isSaving || isApproving || isRejecting}

@@ -63,6 +63,6 @@ test("an applicant registers, fills in the form, uploads documents and submits",
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "ส่งใบสมัครออนไลน์อย่างเป็นทางการ" }).click();
 
-  await expect(page).toHaveURL(`/status?nationalId=${nationalId}`);
+  await expect(page).toHaveURL("/status");
   await expect(page.getByText("ยื่นใบสมัครแล้ว (Submitted)")).toBeVisible();
 });

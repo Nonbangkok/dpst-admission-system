@@ -3,8 +3,9 @@
 import ExcelJS from "exceljs";
 import { db } from "@/db";
 import { applications, examScores, courseGrades } from "@/db/schema";
-import { eq, inArray } from "drizzle-orm";
-import { getSystemSettings, saveSystemSettings } from "@/lib/system-settings";
+import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
+import { getAcademicYear, getSystemSettings, saveSystemSettings } from "@/lib/system-settings";
+import { getRegistrationOpenAt, isDeadlinePassed, summarizeRegistration } from "@/lib/registration-window";
 import { rankApplicants, ApplicantForRanking } from "@/features/ranking/ranking";
 import type { RankedApplicantRecord } from "@/features/ranking/types";
 import { getAdminSession } from "@/server/auth/admin-session";
@@ -13,70 +14,195 @@ import { recordAuditLog } from "@/server/auth/security";
 import { getErrorMessage } from "@/server/error-message";
 import { escapeExcelFormula } from "./utils";
 
-/**
- * Toggles the registration closed status.
- */
-export async function toggleRegistrationClosedAction() {
-  const session = await getAdminSession();
-  if (!session) {
-    throw new Error("Unauthorized access.");
-  }
-
-  const settings = getSystemSettings();
-  settings.isRegistrationClosed = !settings.isRegistrationClosed;
-  saveSystemSettings(settings);
-
-  await recordAuditLog(
-    "TOGGLE_REGISTRATION",
-    `เจ้าหน้าที่ทำการ${settings.isRegistrationClosed ? "ปิด" : "เปิด"}การรับสมัครระบบ`
-  );
-
-  revalidatePath("/admin/workflow");
+/** Revalidates every page that shows whether registration is open. */
+function revalidateRegistrationPages() {
   revalidatePath("/");
-  revalidatePath("/apply");
   revalidatePath("/admission");
+  revalidatePath("/apply");
+  revalidatePath("/status");
+  revalidatePath("/admin");
+  revalidatePath("/admin/workflow");
+  revalidatePath("/admin/settings");
+}
 
-  return { success: true, settings };
+/** Parses an ISO date-time from the admin forms. Empty means "not set". */
+function parseDateInput(value: string | null | undefined): { ok: true; iso: string | null } | { ok: false } {
+  if (!value || !value.trim()) return { ok: true, iso: null };
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? { ok: false } : { ok: true, iso: date.toISOString() };
 }
 
 /**
- * Sets (or clears) the application deadline used by the /admission countdown.
- * `deadlineIso` should be a UTC ISO string, or null/"" to clear.
+ * Closes (locks) or reopens registration.
+ * Reopening after the deadline needs a new deadline, otherwise registration would stay closed.
  */
-export async function updateRegistrationDeadlineAction(deadlineIso: string | null) {
+export async function setRegistrationClosedAction(closed: boolean, newDeadlineIso: string | null = null) {
   const session = await getAdminSession();
   if (!session) {
     throw new Error("Unauthorized access.");
   }
 
-  let value: string | null = null;
-  if (deadlineIso && deadlineIso.trim()) {
-    const d = new Date(deadlineIso);
-    if (Number.isNaN(d.getTime())) {
-      return { success: false, error: "รูปแบบวันที่ไม่ถูกต้อง" };
+  const settings = getSystemSettings();
+  if (closed) {
+    settings.isRegistrationClosed = true;
+  } else {
+    const parsed = parseDateInput(newDeadlineIso);
+    if (!parsed.ok) {
+      return { success: false, error: "รูปแบบวันปิดรับสมัครใหม่ไม่ถูกต้อง" };
     }
-    value = d.toISOString();
+    if (parsed.iso) {
+      if (new Date(parsed.iso).getTime() <= Date.now()) {
+        return { success: false, needsNewDeadline: true, error: "วันปิดรับสมัครใหม่ต้องเป็นเวลาในอนาคต" };
+      }
+      const openAt = getRegistrationOpenAt(settings);
+      if (openAt && new Date(parsed.iso).getTime() <= new Date(openAt).getTime()) {
+        return { success: false, needsNewDeadline: true, error: "วันปิดรับสมัครใหม่ต้องอยู่หลังวันเปิดรับสมัคร" };
+      }
+      settings.registrationCloseAt = parsed.iso;
+    } else if (isDeadlinePassed(settings)) {
+      return {
+        success: false,
+        needsNewDeadline: true,
+        error:
+          "วันปิดรับสมัครผ่านไปแล้ว หากเปิดระบบโดยไม่เลื่อนวันปิดรับสมัคร ระบบจะยังปิดรับสมัครอยู่ กรุณากำหนดวันปิดรับสมัครใหม่ก่อนเปิดระบบอีกครั้ง",
+      };
+    }
+    settings.isRegistrationClosed = false;
+  }
+  saveSystemSettings(settings);
+
+  const registration = summarizeRegistration(settings);
+  await recordAuditLog(
+    "TOGGLE_REGISTRATION",
+    closed
+      ? "เจ้าหน้าที่ทำการปิดการรับสมัครระบบ"
+      : `เจ้าหน้าที่ทำการเปิดการรับสมัครระบบ${newDeadlineIso ? ` และเลื่อนวันปิดรับสมัครเป็น ${settings.registrationCloseAt}` : ""}`
+  );
+
+  revalidateRegistrationPages();
+
+  return { success: true, settings, registration };
+}
+
+/**
+ * Sets (or clears) the opening date and the deadline of registration.
+ * Values should be UTC ISO strings, or null/"" to clear.
+ */
+export async function updateRegistrationScheduleAction(openAtIso: string | null, closeAtIso: string | null) {
+  const session = await getAdminSession();
+  if (!session) {
+    throw new Error("Unauthorized access.");
+  }
+
+  const openAt = parseDateInput(openAtIso);
+  const closeAt = parseDateInput(closeAtIso);
+  if (!openAt.ok || !closeAt.ok) {
+    return { success: false, error: "รูปแบบวันที่ไม่ถูกต้อง" };
+  }
+  if (openAt.iso && closeAt.iso && new Date(openAt.iso).getTime() >= new Date(closeAt.iso).getTime()) {
+    return { success: false, error: "วันเปิดรับสมัครต้องอยู่ก่อนวันปิดรับสมัคร" };
   }
 
   const settings = getSystemSettings();
-  settings.registrationCloseAt = value;
+  settings.registrationOpenAt = openAt.iso;
+  settings.registrationCloseAt = closeAt.iso;
   saveSystemSettings(settings);
 
   await recordAuditLog(
     "UPDATE_DEADLINE",
-    value ? `ตั้งวันปิดรับสมัครเป็น ${value}` : "ล้างวันปิดรับสมัคร"
+    `ตั้งวันเปิดรับสมัครเป็น ${openAt.iso ?? "(ไม่กำหนด)"} และวันปิดรับสมัครเป็น ${closeAt.iso ?? "(ไม่กำหนด)"}`
   );
 
-  revalidatePath("/admin/settings");
-  revalidatePath("/admission");
+  revalidateRegistrationPages();
 
-  return { success: true, registrationCloseAt: value };
+  return {
+    success: true,
+    registrationOpenAt: openAt.iso,
+    registrationCloseAt: closeAt.iso,
+    registration: summarizeRegistration(settings),
+  };
+}
+
+/** Sets the Buddhist-era academic year shown on public pages and the application form. */
+export async function updateAcademicYearAction(year: number) {
+  const session = await getAdminSession();
+  if (!session) {
+    throw new Error("Unauthorized access.");
+  }
+
+  if (!Number.isInteger(year) || year < 2560 || year > 2700) {
+    return { success: false, error: "ปีการศึกษาต้องเป็นปี พ.ศ. 4 หลัก เช่น 2569" };
+  }
+
+  const settings = getSystemSettings();
+  settings.academicYear = year;
+  saveSystemSettings(settings);
+
+  await recordAuditLog("UPDATE_ACADEMIC_YEAR", `ตั้งปีการศึกษาเป็น ${year}`);
+
+  // The year is read in the root layout, so every page needs to be rendered again
+  revalidatePath("/", "layout");
+
+  return { success: true, academicYear: year };
+}
+
+export interface RankingChecklist {
+  /** Submitted applications nobody has approved or sent back yet. */
+  unreviewedCount: number;
+  /** Approved (or ranked) applicants with no imported exam score: they would be ranked with 0. */
+  missingScoreCount: number;
+  missingScoreSamples: string[];
+  /** Approved after the last ranking run: not in the ranking until it is run again. */
+  approvedNotRankedCount: number;
+}
+
+async function loadRankingChecklist(): Promise<RankingChecklist> {
+  const [unreviewed] = await db
+    .select({ value: count() })
+    .from(applications)
+    .where(eq(applications.status, "submitted"));
+
+  const [approvedNotRanked] = await db
+    .select({ value: count() })
+    .from(applications)
+    .where(eq(applications.status, "approved"));
+
+  const missing = await db
+    .select({
+      firstName: applications.firstName,
+      lastName: applications.lastName,
+      announcementOrder: applications.announcementOrder,
+    })
+    .from(applications)
+    .leftJoin(examScores, eq(applications.announcementOrder, examScores.announcementOrder))
+    .where(and(inArray(applications.status, ["approved", "ranked", "exported"]), isNull(examScores.id)))
+    .orderBy(asc(applications.announcementOrder));
+
+  return {
+    unreviewedCount: Number(unreviewed?.value ?? 0),
+    missingScoreCount: missing.length,
+    missingScoreSamples: missing
+      .slice(0, 10)
+      .map((app) => `${app.firstName} ${app.lastName} (ลำดับประกาศ ${app.announcementOrder ?? "ไม่ระบุ"})`),
+    approvedNotRankedCount: Number(approvedNotRanked?.value ?? 0),
+  };
+}
+
+/** Problems to look at before running the ranking. */
+export async function getRankingChecklistAction(): Promise<RankingChecklist> {
+  const session = await getAdminSession();
+  if (!session) {
+    throw new Error("Unauthorized access.");
+  }
+  return loadRankingChecklist();
 }
 
 /**
  * Runs the ranking engine. Calculates rankings and updates status to "ranked".
+ * Exported applications are ranked again too (back to "ranked"), so corrected scores can be re-ranked.
+ * If the checklist finds problems, nothing is changed until the admin confirms with `confirmWarnings`.
  */
-export async function runRankingAction() {
+export async function runRankingAction(options: { confirmWarnings?: boolean } = {}) {
   const session = await getAdminSession();
   if (!session) {
     throw new Error("Unauthorized access.");
@@ -88,7 +214,7 @@ export async function runRankingAction() {
   }
 
   try {
-    // 1. Fetch all approved (or already ranked, if rerunning) applications
+    // 1. Fetch all approved (or already ranked/exported, if rerunning) applications
     const eligibleApps = await db
       .select({
         id: applications.id,
@@ -105,11 +231,21 @@ export async function runRankingAction() {
       .from(applications)
       .leftJoin(examScores, eq(applications.announcementOrder, examScores.announcementOrder))
       .where(
-        inArray(applications.status, ["approved", "ranked"])
+        inArray(applications.status, ["approved", "ranked", "exported"])
       );
 
     if (eligibleApps.length === 0) {
       return { success: false, error: "ไม่พบใบสมัครที่สามารถจัดอันดับได้ (ต้องผ่านการอนุมัติหลักฐานก่อน)" };
+    }
+
+    const checklist = await loadRankingChecklist();
+    if (!options.confirmWarnings && (checklist.unreviewedCount > 0 || checklist.missingScoreCount > 0)) {
+      return {
+        success: false,
+        needsConfirmation: true,
+        checklist,
+        error: "พบรายการที่ควรตรวจสอบก่อนจัดอันดับ กรุณายืนยันเพื่อดำเนินการต่อ",
+      };
     }
 
     // Fetch all course grades for these applicants to compute the correct weighted math+science GPA
@@ -179,6 +315,7 @@ export async function runRankingAction() {
         .set({
           status: "ranked",
           rankedAt: new Date(),
+          exportedAt: null, // re-ranked: the earlier export no longer matches
           updatedAt: new Date(),
         })
         .where(inArray(applications.id, ids));
@@ -189,7 +326,11 @@ export async function runRankingAction() {
 
     await recordAuditLog(
       "RUN_RANKING",
-      `ประมวลผลจัดอันดับผู้สมัคร พสวท. ประจำปีการศึกษา 2569 สำเร็จ จำนวน ${ranked.length} คน`
+      `ประมวลผลจัดอันดับผู้สมัคร พสวท. ประจำปีการศึกษา ${getAcademicYear(settings)} สำเร็จ จำนวน ${ranked.length} คน${
+        options.confirmWarnings
+          ? ` (ยืนยันแม้มีใบสมัครรอตรวจ ${checklist.unreviewedCount} คน และไม่มีคะแนนสอบ ${checklist.missingScoreCount} คน)`
+          : ""
+      }`
     );
 
     revalidatePath("/admin/workflow");
@@ -324,6 +465,17 @@ export async function exportRankedExcelAction(): Promise<{ success: boolean; dat
 
   try {
     const list = await getRankedApplicantsAction();
+    // Someone approved after the last ranking run would shift everyone's rank: rank again first
+    const notRanked = list.filter((item) => item.status === "approved");
+    if (notRanked.length > 0) {
+      return {
+        success: false,
+        error: `มีผู้สมัครที่อนุมัติแล้วแต่ยังไม่ได้จัดอันดับ ${notRanked.length} คน (เช่น ${notRanked
+          .slice(0, 3)
+          .map((item) => `${item.firstName} ${item.lastName}`)
+          .join(", ")}) กรุณากด "ประมวลใหม่ (Rerun)" ก่อนส่งออก`,
+      };
+    }
     if (list.length === 0) {
       return { success: false, error: "ไม่มีชุดข้อมูลผู้สมัครที่จัดอันดับแล้วสำหรับส่งออก" };
     }
@@ -497,11 +649,10 @@ export async function resetWorkflowAction() {
       "รีเซ็ตขั้นตอนการทำงานของระบบ (Reset Workflow) เพื่อเปิดระบบรับสมัครหรือจัดอันดับใหม่"
     );
 
-    revalidatePath("/admin/workflow");
-    revalidatePath("/admin");
-    revalidatePath("/apply");
+    revalidateRegistrationPages();
 
-    return { success: true, settings: getSystemSettings() };
+    const settings = getSystemSettings();
+    return { success: true, settings, registration: summarizeRegistration(settings) };
   } catch (error: unknown) {
     console.error("Reset workflow error:", error);
     const errorMsg = getErrorMessage(error, "เกิดข้อผิดพลาดในการรีเซ็ตสถานะระบบ");

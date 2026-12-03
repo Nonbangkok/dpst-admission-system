@@ -69,26 +69,36 @@ export default function AdminNewsPage() {
 
   const loadPosts = async () => {
     setLoadingPosts(true);
-    const res = await getNewsPosts();
-    if (res.success) {
-      setPosts(res.posts || []);
-    } else {
-      showError(res.error || "เกิดข้อผิดพลาดในการโหลดข่าวสาร");
-    }
-    setLoadingPosts(false);
-  };
-
-  useEffect(() => {
-    let active = true;
-    const fetchOnMount = async () => {
+    try {
       const res = await getNewsPosts();
-      if (!active) return;
       if (res.success) {
         setPosts(res.posts || []);
       } else {
         showError(res.error || "เกิดข้อผิดพลาดในการโหลดข่าวสาร");
       }
+    } catch {
+      showError("โหลดข่าวสารไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่");
+    } finally {
       setLoadingPosts(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    const fetchOnMount = async () => {
+      try {
+        const res = await getNewsPosts();
+        if (!active) return;
+        if (res.success) {
+          setPosts(res.posts || []);
+        } else {
+          showError(res.error || "เกิดข้อผิดพลาดในการโหลดข่าวสาร");
+        }
+      } catch {
+        if (active) showError("โหลดข่าวสารไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่");
+      } finally {
+        if (active) setLoadingPosts(false);
+      }
     };
     void fetchOnMount();
     return () => { active = false; };
@@ -209,7 +219,7 @@ export default function AdminNewsPage() {
         if (res.success) { showSuccess("แก้ไขข่าวสารสำเร็จ"); closeComposer(); await loadPosts(); }
         else showError(res.error || "เกิดข้อผิดพลาดในการแก้ไขข่าวสาร");
       } else {
-        const res = await createNewsPost(title, newsType, publishedAt, content, images);
+        const res = await createNewsPost(title, newsType, publishedAt, content, images, isPinned);
         if (res.success) { showSuccess("เผยแพร่ข่าวสารสำเร็จ"); closeComposer(); await loadPosts(); }
         else showError(res.error || "เกิดข้อผิดพลาดในการเผยแพร่ข่าวสาร");
       }

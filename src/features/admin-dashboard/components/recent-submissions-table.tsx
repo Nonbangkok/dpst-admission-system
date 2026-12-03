@@ -28,7 +28,7 @@ export function RecentSubmissionsTable({ latestSubmissions }: RecentSubmissionsT
           </p>
         </div>
         <Link
-          href="/admin/review"
+          href="/admin/review?status=submitted"
           className="text-xs font-extrabold text-[#0b52a7] hover:text-[#08407f] dark:text-blue-400 dark:hover:text-blue-300 transition-colors shrink-0"
         >
           ดูคิวผู้สมัครทั้งหมด &rarr;
@@ -82,7 +82,7 @@ export function RecentSubmissionsTable({ latestSubmissions }: RecentSubmissionsT
                   </td>
                   <td className="py-3.5 px-4 text-center">
                     <Link
-                      href={`/admin/review/${app.id}`}
+                      href={`/admin/review/${app.id}?status=submitted`}
                       className="inline-flex items-center justify-center px-3 py-1.5 bg-[#0b52a7]/10 hover:bg-[#0b52a7]/20 dark:bg-blue-950/30 dark:hover:bg-blue-950/55 text-[#0b52a7] dark:text-blue-400 text-xs font-bold transition-all duration-200"
                     >
                       เปิด Canvas ตรวจทาน

@@ -5,6 +5,8 @@ import { DesktopSidebar } from "./sidebar/desktop-sidebar";
 import { MobileHeader } from "./sidebar/mobile-header";
 import { MobileStepper } from "./sidebar/mobile-stepper";
 import { FormErrorBanner } from "./form-error-banner";
+import { RejectionNotice } from "./rejection-notice";
+import { DraftSaveNotice } from "./draft-save-notice";
 import { FormNavigation } from "./form-navigation";
 import { PreviewModal } from "./preview-modal";
 import { StepPersonal } from "./steps/step-personal";
@@ -28,7 +30,9 @@ export function ApplyWizard() {
 
         <main className={layoutStyles.mainContent}>
           <div className={formStyles.formCard}>
+            <RejectionNotice />
             <FormErrorBanner />
+            <DraftSaveNotice />
 
             {step === 1 && <StepPersonal />}
             {step === 2 && <StepAddress />}

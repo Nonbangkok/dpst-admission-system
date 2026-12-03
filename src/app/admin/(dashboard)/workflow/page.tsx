@@ -2,7 +2,8 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { getSystemSettings } from "@/lib/system-settings";
-import { getRankedApplicantsAction } from "@/features/ranking/actions";
+import { getRankedApplicantsAction, getRankingChecklistAction } from "@/features/ranking/actions";
+import { summarizeRegistration } from "@/lib/registration-window";
 import { GitBranch } from "lucide-react";
 import WorkflowClient from "./workflow-client";
 import DashboardWrapper from "../dashboard-wrapper";
@@ -18,6 +19,7 @@ export default async function AdminWorkflowPage() {
 
   const settings = getSystemSettings();
   const rankedApplicants = await getRankedApplicantsAction();
+  const checklist = await getRankingChecklistAction();
 
   return (
     <DashboardWrapper
@@ -25,7 +27,12 @@ export default async function AdminWorkflowPage() {
       subtitle="จัดการรอบขั้นตอนการรับสมัคร ประมวลผลคะแนนผู้สมัคร และจัดอันดับคัดเลือกผู้ผ่านเข้ารอบสุดท้าย"
       icon={GitBranch}
     >
-      <WorkflowClient settings={settings} initialRanked={rankedApplicants} />
+      <WorkflowClient
+        settings={settings}
+        registration={summarizeRegistration(settings)}
+        checklist={checklist}
+        initialRanked={rankedApplicants}
+      />
     </DashboardWrapper>
   );
 }

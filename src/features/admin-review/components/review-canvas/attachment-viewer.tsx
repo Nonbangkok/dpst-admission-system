@@ -30,11 +30,11 @@ const DOC_ORDER: Record<string, number> = { photo: 0, id_card: 1, transcript: 2 
 const isPdf = (att: Attachment) => att.mimeType.toLowerCase() === "application/pdf";
 
 /** PDFs are served download-only (XSS hardening in the upload route), so link to the file instead of embedding it. */
-function PdfDownload({ att }: { att: Attachment }) {
+function PdfDownload({ att, message = "ไฟล์ PDF ไม่สามารถแสดงตัวอย่างได้" }: { att: Attachment; message?: string }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center text-slate-300">
       <FileText className="h-12 w-12 text-rose-400" />
-      <p className="text-xs font-bold">ไฟล์ PDF ไม่สามารถแสดงตัวอย่างได้</p>
+      <p className="text-xs font-bold">{message}</p>
       <a
         href={`/api/upload/${att.storedName}`}
         download={att.originalName}
@@ -43,6 +43,68 @@ function PdfDownload({ att }: { att: Attachment }) {
         className="flex items-center gap-1.5 px-4 py-2 bg-[#0b52a7] hover:bg-[#0b52a7]/80 text-white text-xs font-bold transition-colors"
       >
         <Download className="h-4 w-4" /> ดาวน์โหลด PDF
+      </a>
+    </div>
+  );
+}
+
+/**
+ * Shows a PDF inside the page without changing how the upload route serves it:
+ * the file is fetched through the same authenticated route (its download-only and
+ * sandbox headers stay as they are), checked to really be a PDF, and handed to the
+ * browser's built-in viewer as a local blob. No third-party viewer is involved.
+ */
+function PdfInline({ att }: { att: Attachment }) {
+  const [state, setState] = useState<{ url: string | null; failed: boolean }>({ url: null, failed: false });
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    (async () => {
+      try {
+        const res = await fetch(`/api/upload/${encodeURIComponent(att.storedName)}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const bytes = await res.arrayBuffer();
+        // "%PDF-": never let the browser treat anything else as a document
+        const magic = new Uint8Array(bytes, 0, Math.min(5, bytes.byteLength));
+        if (String.fromCharCode(...magic) !== "%PDF-") throw new Error("Not a PDF");
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        setState({ url: objectUrl, failed: false });
+      } catch {
+        if (!cancelled) setState({ url: null, failed: true });
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [att.storedName]);
+
+  if (state.failed) {
+    return <PdfDownload att={att} message="ไม่สามารถแสดงไฟล์ PDF ในหน้านี้ได้ (เซสชันอาจหมดอายุ)" />;
+  }
+  if (!state.url) {
+    return <p className="text-xs font-bold text-slate-400">กำลังโหลดไฟล์ PDF…</p>;
+  }
+  return (
+    <div className="w-full h-full flex flex-col">
+      <iframe
+        src={state.url}
+        title={att.originalName}
+        referrerPolicy="no-referrer"
+        className="w-full flex-1 bg-white border-0"
+      />
+      <a
+        href={`/api/upload/${att.storedName}`}
+        download={att.originalName}
+        onPointerDown={(e) => e.stopPropagation()}
+        className="shrink-0 self-end flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-slate-300 hover:text-white"
+      >
+        <Download className="h-3.5 w-3.5" /> ดาวน์โหลด PDF
       </a>
     </div>
   );
@@ -192,8 +254,8 @@ export function AttachmentViewer({ attachments }: AttachmentViewerProps) {
 
                 {/* Click the image to open the focused viewer */}
                 {isPdf(att) ? (
-                  <div className="w-full h-[320px] bg-slate-950/30 flex items-center justify-center p-4">
-                    <PdfDownload att={att} />
+                  <div className="w-full h-[420px] bg-slate-950/30 flex items-center justify-center p-2">
+                    <PdfInline att={att} />
                   </div>
                 ) : (
                   <div
@@ -289,7 +351,9 @@ export function AttachmentViewer({ attachments }: AttachmentViewerProps) {
             }}
           >
             {isPdf(focused.att) ? (
-              <PdfDownload att={focused.att} />
+              <div className="w-[92vw] h-[86vh] flex items-center justify-center">
+                <PdfInline key={focused.att.id} att={focused.att} />
+              </div>
             ) : (
               <img
                 key={focused.att.id}

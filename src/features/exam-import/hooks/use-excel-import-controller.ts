@@ -118,6 +118,8 @@ export function useExcelImportController(): ExcelImportController {
 
   const handleFileInputChange = (event: InputChangeEvent): void => {
     const selectedFile = event.target.files?.[0];
+    // Clear the input so picking the same (corrected) file again fires onChange
+    event.target.value = "";
     if (selectedFile) {
       void processFile(selectedFile);
     }
@@ -150,6 +152,10 @@ export function useExcelImportController(): ExcelImportController {
       setParseResult(null);
       setFile(null);
       setFilterMismatchOnly(false);
+    } catch (error: unknown) {
+      console.error(error);
+      // Thrown server errors (e.g. an expired admin session) carry no useful message in production
+      setErrorMsg("บันทึกคะแนนไม่สำเร็จ อาจหมดเวลาเข้าสู่ระบบหรือการเชื่อมต่อขัดข้อง กรุณาเข้าสู่ระบบใหม่แล้วลองอีกครั้ง");
     } finally {
       setIsCommitting(false);
     }

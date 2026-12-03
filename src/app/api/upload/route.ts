@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/server/auth/session";
 import { db } from "@/db";
 import { attachments, applications } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import fs from "fs/promises";
 import path from "path";
 import { env } from "@/server/env";
@@ -18,6 +18,33 @@ function isDocumentType(value: string): value is DocumentType {
   return validDocumentTypes.includes(value as DocumentType);
 }
 
+const MAX_SIZE = 5 * 1024 * 1024;
+/** Room for the multipart boundaries and the other form fields */
+const MAX_BODY_SIZE = MAX_SIZE + 64 * 1024;
+
+/**
+ * Reads the body but gives up as soon as it passes `limit` bytes, so an oversized upload
+ * is never buffered whole. Covers bodies sent without Content-Length (chunked, e.g. via
+ * a proxy). Returns null when the body is too large.
+ */
+async function readBodyWithLimit(request: Request, limit: number): Promise<Buffer | null> {
+  if (!request.body) return Buffer.alloc(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total);
+}
+
 export async function POST(request: Request) {
   // 1. Authenticate the student session
   const session = await getSession();
@@ -25,12 +52,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "ไม่ได้รับอนุญาต กรุณาเข้าสู่ระบบด้วยเลขบัตรประชาชน" }, { status: 401 });
   }
 
+  // Refuse oversized bodies before parsing them: by the declared size when there is one,
+  // otherwise while reading
+  const tooLarge = () => NextResponse.json({ error: "ขนาดไฟล์ต้องไม่เกิน 5MB" }, { status: 413 });
+  if (Number(request.headers.get("content-length")) > MAX_BODY_SIZE) {
+    return tooLarge();
+  }
+
   try {
-    const formData = await request.formData();
+    const body = await readBodyWithLimit(request, MAX_BODY_SIZE);
+    if (!body) return tooLarge();
+    const formData = await new Response(new Uint8Array(body), {
+      headers: { "content-type": request.headers.get("content-type") ?? "" },
+    }).formData();
     const file = formData.get("file") as File | null;
     const documentType = formData.get("documentType") as string | null;
     const isTranscriptBack = documentType === "transcript" && formData.get("isTranscriptBack") === "true";
-    const replaceIdStr = formData.get("replaceId") as string | null;
 
     if (!file || !documentType) {
       return NextResponse.json({ error: "ข้อมูลไฟล์หรือประเภทเอกสารไม่ครบถ้วน" }, { status: 400 });
@@ -42,7 +79,6 @@ export async function POST(request: Request) {
     }
 
     // Validate size limit (5MB max)
-    const MAX_SIZE = 5 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
       return NextResponse.json({ error: "ขนาดไฟล์ต้องไม่เกิน 5MB" }, { status: 400 });
     }
@@ -103,43 +139,6 @@ export async function POST(request: Request) {
     const uploadDir = path.resolve(env.UPLOAD_ROOT);
     await fs.mkdir(uploadDir, { recursive: true });
 
-    // Handle replacement logic
-    let replaceId = replaceIdStr ? parseInt(replaceIdStr, 10) : null;
-    
-    // Each document (and each side of the transcript) has one file: auto-replace any existing one
-    if (!replaceId) {
-      const existing = await db.query.attachments.findFirst({
-        where: and(
-          eq(attachments.applicationId, app.id),
-          eq(attachments.documentType, documentType),
-          eq(attachments.isTranscriptBack, isTranscriptBack)
-        ),
-      });
-      if (existing) {
-        replaceId = existing.id;
-      }
-    }
-
-    // Delete old attachment if replacement is requested/triggered
-    if (replaceId) {
-      const oldAttachment = await db.query.attachments.findFirst({
-        where: and(
-          eq(attachments.id, replaceId),
-          eq(attachments.applicationId, app.id)
-        ),
-      });
-
-      if (oldAttachment) {
-        const oldFilePath = path.join(uploadDir, oldAttachment.storedName);
-        try {
-          await fs.unlink(oldFilePath);
-        } catch {
-          // File might already be missing from disk, ignore
-        }
-        await db.delete(attachments).where(eq(attachments.id, oldAttachment.id));
-      }
-    }
-
     // Generate secure random UUID name (PDPA). Extension is derived from the
     // validated MIME type, never from the client-supplied filename.
     const MIME_TO_EXT: Record<string, string> = {
@@ -152,22 +151,54 @@ export async function POST(request: Request) {
     const storedName = `${randomUUID()}${originalExt}`;
     const filePath = path.join(uploadDir, storedName);
 
-    // Stream and write buffer to local file system
+    // Write the new file first: if anything fails from here on, the old document is untouched
     await fs.writeFile(filePath, buffer);
 
-    // Save metadata record into database
-    const [inserted] = await db
-      .insert(attachments)
-      .values({
-        applicationId: app.id,
-        documentType,
-        isTranscriptBack,
-        originalName: file.name,
-        storedName: storedName,
-        mimeType: file.type,
-        fileSize: file.size,
-      })
-      .returning();
+    // Save the new record and drop the old ones in one transaction. Each document (and
+    // each side of the transcript) keeps exactly one file, so the slot decides what is
+    // replaced; a client-sent replaceId is not trusted for this.
+    const appId = app.id;
+    let inserted: typeof attachments.$inferSelect;
+    let removed: { storedName: string }[];
+    try {
+      ({ inserted, removed } = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(attachments)
+          .values({
+            applicationId: appId,
+            documentType,
+            isTranscriptBack,
+            originalName: file.name,
+            storedName: storedName,
+            mimeType: file.type,
+            fileSize: file.size,
+          })
+          .returning();
+
+        const gone = await tx
+          .delete(attachments)
+          .where(
+            and(
+              eq(attachments.applicationId, appId),
+              eq(attachments.documentType, documentType),
+              eq(attachments.isTranscriptBack, isTranscriptBack),
+              ne(attachments.id, row.id)
+            )
+          )
+          .returning({ storedName: attachments.storedName });
+        return { inserted: row, removed: gone };
+      }));
+    } catch (error) {
+      await fs.unlink(filePath).catch(() => {});
+      throw error;
+    }
+
+    // Only now that the new file is saved, remove the replaced files from disk
+    for (const old of removed) {
+      await fs.unlink(path.join(uploadDir, old.storedName)).catch(() => {
+        // File might already be missing from disk, ignore
+      });
+    }
 
     // A changed document must be reviewed again
     if (app.status === "approved") {

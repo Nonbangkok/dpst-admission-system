@@ -5,13 +5,15 @@ import { Navbar } from "@/components/shared/navbar";
 import { ContactFab } from "@/components/shared/contact-fab";
 import { Footer } from "@/components/shared/footer";
 import { PageBanner } from "@/components/shared/page-banner";
+import { connection } from "next/server";
 import { getSystemSettings } from "@/lib/system-settings";
-import { getRegistrationDeadline } from "@/lib/registration-window";
+import { summarizeRegistration } from "@/lib/registration-window";
 import { RegistrationCountdown } from "./registration-countdown";
 
-export default function PortalHomePage() {
-  const settings = getSystemSettings();
-  const deadline = getRegistrationDeadline(settings);
+export default async function PortalHomePage() {
+  // Render per request: the settings file changes at runtime and the opening date/deadline depend on the time
+  await connection();
+  const registration = summarizeRegistration(getSystemSettings());
 
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950 font-prompt text-slate-800 dark:text-zinc-200">
@@ -24,7 +26,11 @@ export default function PortalHomePage() {
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
 
-        <RegistrationCountdown deadline={deadline} closed={settings.isRegistrationClosed} />
+        <RegistrationCountdown
+          deadline={registration.deadline}
+          openAt={registration.openAt}
+          initialPhase={registration.phase}
+        />
 
         {/* Welcome notice */}
         <div className="flex gap-4 items-start border border-[#0b52a7]/20 dark:border-blue-800/30 border-l-4 border-l-[#0b52a7] bg-[#0b52a7]/[0.03] dark:bg-blue-950/10 p-5">

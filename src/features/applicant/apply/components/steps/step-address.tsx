@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { useApplyForm } from "../../apply-form-context";
 import { formStyles } from "../../form-ui";
 import { cn } from "@/lib/utils";
+import { normalizePhoneNumber } from "@/features/applicant/phone";
+import { RecoveryEmailField } from "./recovery-email-field";
 
 function parseAddressSelection(
   val: string,
@@ -47,12 +49,14 @@ export function StepAddress() {
           <Label htmlFor="phone" className={formStyles.fieldLabel}>เบอร์โทรศัพท์ผู้สมัคร</Label>
           <Input
             id="phone"
-            type="text"
-            maxLength={10}
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel"
+            maxLength={20}
             placeholder="กรอกเบอร์โทรศัพท์"
             value={contactAddress.phone}
             onChange={(e) =>
-              setContactAddress((prev) => ({ ...prev, phone: e.target.value }))
+              setContactAddress((prev) => ({ ...prev, phone: normalizePhoneNumber(e.target.value) }))
             }
             onBlur={() => markTouched("phone")}
             className={cn(formStyles.fieldInput, "h-auto py-3", fieldBorder("phone"))}
@@ -63,33 +67,21 @@ export function StepAddress() {
           <Label htmlFor="guardianPhone" className={formStyles.fieldLabel}>เบอร์โทรศัพท์ผู้ปกครอง</Label>
           <Input
             id="guardianPhone"
-            type="text"
-            maxLength={10}
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel"
+            maxLength={20}
             placeholder="กรอกเบอร์ผู้ปกครอง"
             value={contactAddress.guardianPhone}
             onChange={(e) =>
-              setContactAddress((prev) => ({ ...prev, guardianPhone: e.target.value }))
+              setContactAddress((prev) => ({ ...prev, guardianPhone: normalizePhoneNumber(e.target.value) }))
             }
             onBlur={() => markTouched("guardianPhone")}
             className={cn(formStyles.fieldInput, "h-auto py-3", fieldBorder("guardianPhone"))}
           />
           <FieldError name="guardianPhone" />
         </div>
-        <div className="sm:col-span-1">
-          <Label htmlFor="email" className={formStyles.fieldLabel}>อีเมล</Label>
-          <Input
-            id="email"
-            type="email"
-            placeholder="กรอกอีเมล"
-            value={contactAddress.email}
-            onChange={(e) =>
-              setContactAddress((prev) => ({ ...prev, email: e.target.value }))
-            }
-            onBlur={() => markTouched("email")}
-            className={cn(formStyles.fieldInput, "h-auto py-3", fieldBorder("email"))}
-          />
-          <FieldError name="email" />
-        </div>
+        <RecoveryEmailField />
       </div>
 
       <div className={formStyles.sectionDivider} />

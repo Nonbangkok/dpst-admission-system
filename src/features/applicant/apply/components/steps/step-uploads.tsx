@@ -13,7 +13,7 @@ export function StepUploads() {
     <div className={formStyles.stepSection}>
       <h2 className={formStyles.stepTitle}>อัปโหลดเอกสารระเบียนการเรียนและหลักฐานสำคัญ</h2>
       <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-2xl leading-normal">
-        กรุณาถ่ายภาพหรือสแกนเอกสารให้ชัดเจนครบถ้วนเพื่อผลดีในการตรวจสอบ ไฟล์ต้องมีขนาดไม่เกิน 5MB ต่อใบ (รองรับ .png, .jpg, .jpeg, .pdf)
+        กรุณาถ่ายภาพหรือสแกนเอกสารให้ชัดเจนครบถ้วนเพื่อผลดีในการตรวจสอบ รองรับ .png, .jpg, .jpeg, .pdf — รูปภาพขนาดใหญ่ (เช่น ภาพถ่ายจากมือถือ) ระบบจะย่อขนาดให้อัตโนมัติ ส่วนไฟล์ PDF ต้องมีขนาดไม่เกิน 5MB
       </p>
 
       <div className="grid sm:grid-cols-2 gap-8 mt-6">

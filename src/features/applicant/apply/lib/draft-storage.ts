@@ -16,6 +16,8 @@ export type ApplyDraftSnapshot = {
   grades: GradeRow[];
   consentChecked: boolean;
   savedAt: string;
+  /** Server `updatedAt` returned by the last successful autosave of this browser. */
+  serverSyncedAt?: string | null;
 };
 
 export function draftStorageKey(nationalId: string): string {
@@ -93,7 +95,11 @@ export function clearEligibilityDraft(): void {
   }
 }
 
-/** Prefer local draft when it is newer than server updatedAt */
+/**
+ * Prefer the local draft when it is newer than the server copy, or when the server copy
+ * is still the one this browser last saved (autosave makes the server timestamp newer,
+ * but the local copy also keeps half-filled grade rows the server leaves out).
+ */
 export function shouldPreferLocalDraft(
   localDraft: ApplyDraftSnapshot | null,
   serverUpdatedAt?: string | Date | null
@@ -102,5 +108,7 @@ export function shouldPreferLocalDraft(
   if (!serverUpdatedAt) return true;
   const serverTime = new Date(serverUpdatedAt).getTime();
   const localTime = new Date(localDraft.savedAt).getTime();
-  return localTime > serverTime;
+  if (localTime > serverTime) return true;
+  if (!localDraft.serverSyncedAt) return false;
+  return new Date(localDraft.serverSyncedAt).getTime() >= serverTime;
 }

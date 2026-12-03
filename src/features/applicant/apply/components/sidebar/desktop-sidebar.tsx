@@ -6,12 +6,55 @@ import { APPLY_STEPS } from "../../constants";
 import { useApplyForm } from "../../apply-form-context";
 import { layoutStyles } from "../../form-ui";
 import { cn } from "@/lib/utils";
+import type { DraftSaveState } from "../../types";
+
+function DraftSaveStatus({
+  state,
+  hasUnsentEdits,
+}: {
+  state: DraftSaveState;
+  hasUnsentEdits: boolean;
+}) {
+  const base = "text-[9px] mt-2 text-center";
+  switch (state.status) {
+    case "saving":
+      return <p className={cn(base, "text-slate-400 dark:text-zinc-500")}>กำลังบันทึกแบบร่าง...</p>;
+    case "saved": {
+      const time = new Date(state.savedAt).toLocaleTimeString("th-TH", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      return state.warning ? (
+        <p className={cn(base, "text-amber-600 dark:text-amber-400 font-semibold")}>
+          บันทึกแบบร่างแล้ว ยกเว้นลำดับประกาศ ({time} น.)
+        </p>
+      ) : (
+        <p className={cn(base, "text-emerald-600 dark:text-emerald-400")}>บันทึกแบบร่างลงระบบแล้ว ({time} น.)</p>
+      );
+    }
+    case "error":
+      return (
+        <p className={cn(base, "text-rose-600 dark:text-rose-400 font-semibold")}>
+          บันทึกแบบร่างไม่สำเร็จ (ดูรายละเอียดด้านบนฟอร์ม)
+        </p>
+      );
+    case "local":
+      return hasUnsentEdits ? (
+        <p className={cn(base, "text-amber-600 dark:text-amber-400 font-semibold")}>
+          มีการแก้ไขที่ยังไม่ได้ส่ง (เก็บไว้ในเครื่องนี้เท่านั้น)
+        </p>
+      ) : null;
+    default:
+      return null;
+  }
+}
 
 export function DesktopSidebar() {
   const {
     step,
     nationalIdInput,
-    draftSaving,
+    draftSave,
+    hasUnsentEdits,
     handleLogout,
     visitedSteps,
     stepValidities,
@@ -118,11 +161,7 @@ export function DesktopSidebar() {
             style={{ width: `${progressPercent}%` }}
           />
         </div>
-        {draftSaving && (
-          <p className="text-[9px] text-slate-400 dark:text-zinc-500 mt-2 text-center">
-            กำลังบันทึกแบบร่าง...
-          </p>
-        )}
+        <DraftSaveStatus state={draftSave} hasUnsentEdits={hasUnsentEdits} />
       </div>
 
       <div className={layoutStyles.sidebarFooter}>

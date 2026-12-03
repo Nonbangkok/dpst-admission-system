@@ -1,5 +1,6 @@
 import { calculateWeightedAverage } from "@/features/ranking/grades";
 import { isCoreSubjectCode } from "@/features/applicant/course-code";
+import { normalizePhoneNumber } from "@/features/applicant/phone";
 import type {
   AttachmentsList,
   ClientGpas,
@@ -144,15 +145,17 @@ export function buildFieldErrors(
   else if (parseInt(personal.announcementOrder, 10) <= 0)
     errors.announcementOrder = "ลำดับประกาศต้องมากกว่า 0";
 
-  if (!contactAddress.phone) errors.phone = "กรุณากรอกเบอร์โทรศัพท์ผู้สมัคร";
-  else if (contactAddress.phone.length < 9) errors.phone = "เบอร์โทรศัพท์ผู้สมัครไม่ถูกต้อง";
-  else if (contactAddress.phone.length > 10)
+  const phone = normalizePhoneNumber(contactAddress.phone);
+  if (!phone) errors.phone = "กรุณากรอกเบอร์โทรศัพท์ผู้สมัคร";
+  else if (phone.length < 9) errors.phone = "เบอร์โทรศัพท์ผู้สมัครไม่ถูกต้อง";
+  else if (phone.length > 10)
     errors.phone = "เบอร์โทรศัพท์ผู้สมัครยาวเกินไป (ไม่เกิน 10 หลัก)";
 
-  if (!contactAddress.guardianPhone) errors.guardianPhone = "กรุณากรอกเบอร์โทรศัพท์ผู้ปกครอง";
-  else if (contactAddress.guardianPhone.length < 9)
+  const guardianPhone = normalizePhoneNumber(contactAddress.guardianPhone);
+  if (!guardianPhone) errors.guardianPhone = "กรุณากรอกเบอร์โทรศัพท์ผู้ปกครอง";
+  else if (guardianPhone.length < 9)
     errors.guardianPhone = "เบอร์โทรศัพท์ผู้ปกครองไม่ถูกต้อง";
-  else if (contactAddress.guardianPhone.length > 10)
+  else if (guardianPhone.length > 10)
     errors.guardianPhone = "เบอร์โทรศัพท์ผู้ปกครองยาวเกินไป (ไม่เกิน 10 หลัก)";
 
   if (contactAddress.email && !EMAIL_REGEX.test(contactAddress.email)) {
@@ -191,6 +194,11 @@ type StepValidityInput = {
   attachments: AttachmentsList;
 };
 
+function isValidPhoneLength(value: string): boolean {
+  const digits = normalizePhoneNumber(value);
+  return digits.length >= 9 && digits.length <= 10;
+}
+
 export function buildStepValidities(input: StepValidityInput): Record<number, boolean> {
   return {
     1: !!(
@@ -201,12 +209,8 @@ export function buildStepValidities(input: StepValidityInput): Record<number, bo
       parseInt(input.personal.announcementOrder, 10) > 0
     ),
     2: !!(
-      input.contactAddress.phone &&
-      input.contactAddress.phone.length >= 9 &&
-      input.contactAddress.phone.length <= 10 &&
-      input.contactAddress.guardianPhone &&
-      input.contactAddress.guardianPhone.length >= 9 &&
-      input.contactAddress.guardianPhone.length <= 10 &&
+      isValidPhoneLength(input.contactAddress.phone) &&
+      isValidPhoneLength(input.contactAddress.guardianPhone) &&
       input.contactAddress.addressNo &&
       input.contactAddress.addressSubdistrict &&
       input.contactAddress.addressDistrict &&

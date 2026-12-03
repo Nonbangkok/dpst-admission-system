@@ -78,6 +78,13 @@
       "when": 1796279204232,
       "tag": "0010_slippery_edwin_jarvis",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796280775130,
+      "tag": "0011_session_revocation_partial_order_index",
+      "breakpoints": true
     }
   ]
 }

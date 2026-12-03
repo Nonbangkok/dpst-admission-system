@@ -37,6 +37,7 @@ export type ApplicationPayload = {
     mimeType?: string;
   }>;
   updatedAt?: string | Date | null;
+  rejectionReason?: string | null;
 };
 
 export type HydratedFormState = {
@@ -157,17 +158,23 @@ export function mergeWithLocalDraft(
   } | null,
   preferLocal: boolean
 ): HydratedFormState & { step: number; consentChecked: boolean } {
-  if (!local || !preferLocal) {
+  if (!local) {
     return { ...server, step: 1, consentChecked: false };
+  }
+  // Step and consent only live in this browser, so keep them even when the server data wins.
+  const step = Math.max(1, Math.min(6, Number(local.step) || 1));
+  if (!preferLocal) {
+    return { ...server, step, consentChecked: !!local.consentChecked };
   }
   return {
     ...server,
     personal: local.personal,
-    contactAddress: local.contactAddress,
+    // The email only changes through the password-checked email change, so the server copy wins
+    contactAddress: { ...local.contactAddress, email: server.contactAddress.email },
     school: local.school,
     gpaxInput: local.gpaxInput,
     grades: local.grades,
-    step: Math.max(1, Math.min(6, local.step)),
-    consentChecked: local.consentChecked,
+    step,
+    consentChecked: !!local.consentChecked,
   };
 }

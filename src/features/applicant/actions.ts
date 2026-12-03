@@ -2,12 +2,14 @@
 
 import { db } from "@/db";
 import { applications, courseGrades } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
+import { z } from "zod";
 import {
   applicationFormSchema,
   calculateAndVerifyGpas,
   validateThaiNationalId,
 } from "./validation";
+import { normalizePhoneNumber } from "./phone";
 import {
   getSession,
   setSession,
@@ -15,11 +17,12 @@ import {
   destroySession,
 } from "@/server/auth/session";
 import { getSystemSettings } from "@/lib/system-settings";
-import { isRegistrationClosed } from "@/lib/registration-window";
+import { describeRegistrationPhase, getRegistrationPhase, isRegistrationClosed } from "@/lib/registration-window";
 import {
   getClientIp,
   checkRateLimit,
-  incrementFailedAttempts,
+  consumeLoginAttempt,
+  bumpAttemptCounter,
   resetFailedAttempts,
   hashPassword,
   verifyPassword,
@@ -87,6 +90,39 @@ function parseDatabaseError(error: unknown, defaultMessage: string): string {
   return defaultMessage;
 }
 
+/** Largest value the integer `announcement_order` column can hold. */
+const MAX_ANNOUNCEMENT_ORDER = 2147483647;
+
+function announcementOrderTakenMessage(order: number): string {
+  return `ลำดับประกาศผลสอบรอบแรกนี้ (ลำดับที่ ${order}) ถูกใช้โดยใบสมัครอื่นที่ส่งแล้ว กรุณาตรวจสอบเลขลำดับที่ถูกต้องของคุณจากประกาศผลสอบรอบแรก หากมั่นใจว่าถูกต้อง กรุณาติดต่อเจ้าหน้าที่`;
+}
+
+/** Another applicant's sent (non-draft) application that already holds this order, if any. */
+async function findSubmittedApplicationWithOrder(order: number, ownNationalId: string) {
+  if (!Number.isInteger(order) || order <= 0 || order > MAX_ANNOUNCEMENT_ORDER) return null;
+  const [taken] = await db
+    .select({ id: applications.id })
+    .from(applications)
+    .where(
+      and(
+        eq(applications.announcementOrder, order),
+        ne(applications.nationalId, ownNationalId),
+        ne(applications.status, "draft"),
+      ),
+    )
+    .limit(1);
+  return taken ?? null;
+}
+
+function isAnnouncementOrderConflict(error: unknown): boolean {
+  const cause = error instanceof Error && error.cause ? error.cause : error;
+  const pgError = cause as { code?: string; constraint_name?: string; message?: string };
+  return (
+    pgError?.code === "23505" &&
+    `${pgError.constraint_name ?? ""} ${pgError.message ?? ""}`.includes("announcement_order")
+  );
+}
+
 function mapApplicationForClient(app: {
   grades: { credit: string; grade: string; [key: string]: unknown }[];
   gpax: string | null;
@@ -101,6 +137,7 @@ function mapApplicationForClient(app: {
     passwordHash: undefined,
     resetPin: undefined,
     resetPinExpiresAt: undefined,
+    sessionsRevokedAt: undefined,
     gpax: app.gpax ? parseFloat(app.gpax) : null,
     mathGpa: app.mathGpa ? parseFloat(app.mathGpa) : null,
     scienceGpa: app.scienceGpa ? parseFloat(app.scienceGpa) : null,
@@ -119,19 +156,99 @@ function mapApplicationForClient(app: {
   };
 }
 
-/**
- * Throws if this applicant is blocked after repeated wrong passwords or PINs, and returns
- * the key to count attempts on. Keyed per applicant and IP, so one student's mistakes
- * don't block a whole school; the looser IP limit stops guessing across many accounts.
- */
-async function checkApplicantRateLimit(nationalId: string): Promise<string> {
+/** Loose per-IP limit on auth requests; a whole school may share one IP */
+async function checkAuthIpLimit(): Promise<string> {
   const ipAddress = await getClientIp();
   if (!checkInMemoryRateLimit(`auth:${ipAddress}`, 300, 15 * 60 * 1000)) {
     throw new Error("มีการเข้าสู่ระบบจากเครือข่ายนี้มากเกินไป กรุณาลองใหม่ในอีก 15 นาที");
   }
-  const attemptKey = `${nationalId.slice(0, 13)}@${ipAddress}`;
-  await checkRateLimit(attemptKey);
-  return attemptKey;
+  return ipAddress;
+}
+
+/**
+ * Counts one password or PIN attempt BEFORE the secret is checked, and throws if the
+ * applicant is blocked. Counted per applicant and IP (one student's mistakes don't block
+ * a whole school) and per applicant across all IPs (rotating IPs doesn't help a guesser).
+ * Returns the keys to clear once the secret is right.
+ */
+async function consumeApplicantAttempt(nationalId: string): Promise<string[]> {
+  const ipAddress = await checkAuthIpLimit();
+  const accountKey = nationalId.slice(0, 13);
+  const ipKey = `${accountKey}@${ipAddress}`;
+  await consumeLoginAttempt([
+    { key: ipKey, limit: 5 },
+    { key: accountKey, limit: 20 },
+  ]);
+  return [ipKey, accountKey];
+}
+
+async function clearApplicantAttempts(keys: string[]) {
+  for (const key of keys) await resetFailedAttempts(key);
+}
+
+/** A PIN is void after this many wrong tries; the applicant must request a new one */
+const MAX_WRONG_PIN_TRIES = 5;
+
+function pinTriesKey(nationalId: string) {
+  return `pin-tries:${nationalId.slice(0, 13)}`;
+}
+
+/**
+ * Shared check for the reset PIN: rate limits, expiry, and burning the PIN after
+ * MAX_WRONG_PIN_TRIES wrong tries. Never touches `updatedAt`.
+ */
+async function checkResetPin(
+  nationalId: string,
+  pin: string
+): Promise<
+  { ok: true; appId: number; pinHash: string; attemptKeys: string[] } | { ok: false; error: string }
+> {
+  if (!validateThaiNationalId(nationalId)) {
+    return { ok: false, error: "เลขประจำตัวประชาชนไม่ถูกต้องตามรูปแบบของกระทรวงมหาดไทย" };
+  }
+
+  let attemptKeys: string[];
+  try {
+    attemptKeys = await consumeApplicantAttempt(nationalId);
+  } catch (error: unknown) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "พยายามกรอกรหัส PIN ผิดบ่อยเกินไป กรุณาลองใหม่ภายหลัง",
+    };
+  }
+
+  const app = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, nationalId),
+    columns: { id: true, resetPin: true, resetPinExpiresAt: true },
+  });
+
+  if (!app || !app.resetPin || !app.resetPinExpiresAt) {
+    return { ok: false, error: "รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่" };
+  }
+
+  if (new Date() > new Date(app.resetPinExpiresAt)) {
+    return { ok: false, error: "รหัส PIN นี้หมดอายุแล้ว กรุณาทำการร้องขอรหัสใหม่อีกครั้ง" };
+  }
+
+  if (!(await verifyPassword(pin, app.resetPin))) {
+    const { attempts } = await bumpAttemptCounter({
+      key: pinTriesKey(nationalId),
+      limit: 1_000_000, // only counting here; the PIN itself gets voided
+    });
+    if (attempts >= MAX_WRONG_PIN_TRIES) {
+      await db
+        .update(applications)
+        .set({ resetPin: null, resetPinExpiresAt: null })
+        .where(eq(applications.id, app.id));
+      return {
+        ok: false,
+        error: "กรอกรหัส PIN ผิดเกินกำหนด รหัส PIN นี้ถูกยกเลิกแล้ว กรุณาขอรหัส PIN ใหม่อีกครั้ง",
+      };
+    }
+    return { ok: false, error: "รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง" };
+  }
+
+  return { ok: true, appId: app.id, pinHash: app.resetPin, attemptKeys };
 }
 
 async function isRegistrationClosedFor(nationalId: string) {
@@ -185,10 +302,10 @@ export async function loginApplicant(nationalId: string, password?: string) {
     };
   }
 
-  // 1. Rate Limiting Check
-  let attemptKey: string;
+  // 1. Rate Limiting: the attempt is counted before the password is checked
+  let attemptKeys: string[];
   try {
-    attemptKey = await checkApplicantRateLimit(nationalId);
+    attemptKeys = await consumeApplicantAttempt(nationalId);
   } catch (error: unknown) {
     return {
       success: false,
@@ -229,36 +346,34 @@ export async function loginApplicant(nationalId: string, password?: string) {
     };
   }
 
-  const isPasswordValid = verifyPassword(password, existingApp.passwordHash);
+  const isPasswordValid = await verifyPassword(password, existingApp.passwordHash);
   if (!isPasswordValid) {
-    const { blockedUntil } = await incrementFailedAttempts(attemptKey);
-    if (blockedUntil) {
-      return {
-        success: false,
-        error: "คุณกรอกรหัสผ่านผิดเกินกำหนด ระบบระงับการเข้าสู่ระบบของคุณชั่วคราวเป็นเวลา 15 นาที",
-      };
-    }
     return {
       success: false,
       error: "รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง",
     };
   }
 
-  // Success: reset attempts and set session
-  await resetFailedAttempts(attemptKey);
-  await setSession({ nationalId });
+  // Success: reset attempts
+  await clearApplicantAttempts(attemptKeys);
 
   // Opportunistically upgrade legacy / low-iteration password hashes.
-  if (existingApp.passwordHash && needsPasswordRehash(existingApp.passwordHash)) {
+  // Done before the session is made, since the session is tied to the stored hash.
+  let currentHash = existingApp.passwordHash;
+  if (needsPasswordRehash(currentHash)) {
     try {
+      const upgraded = await hashPassword(password);
       await db
         .update(applications)
-        .set({ passwordHash: hashPassword(password) })
+        .set({ passwordHash: upgraded })
         .where(eq(applications.id, existingApp.id));
+      currentHash = upgraded;
     } catch {
       // Non-fatal: login still succeeds even if the rehash write fails.
     }
   }
+
+  await setSession({ nationalId, passwordHash: currentHash });
 
   const isLocked = ["ranked", "exported"].includes(existingApp.status);
   return {
@@ -280,10 +395,14 @@ export async function registerApplicant(input: {
   lastName?: string;
   password?: string;
 }) {
-  if (isRegistrationClosed(getSystemSettings())) {
+  const settings = getSystemSettings();
+  if (isRegistrationClosed(settings)) {
     return {
       success: false,
-      error: "ระบบปิดรับสมัครแล้ว ไม่สามารถลงทะเบียนใหม่ได้",
+      error:
+        getRegistrationPhase(settings) === "not_open_yet"
+          ? describeRegistrationPhase(settings)
+          : "ระบบปิดรับสมัครแล้ว ไม่สามารถลงทะเบียนใหม่ได้",
     };
   }
 
@@ -308,6 +427,16 @@ export async function registerApplicant(input: {
     };
   }
 
+  // Each registration hashes a password (~0.1s of CPU), so cap how often one IP can do it.
+  // Loose enough for a school computer lab behind one IP.
+  const ipAddress = await getClientIp();
+  if (!checkInMemoryRateLimit(`register:${ipAddress}`, 30, 15 * 60 * 1000)) {
+    return {
+      success: false,
+      error: "มีการลงทะเบียนจากเครือข่ายนี้บ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
+    };
+  }
+
   // Check if nationalId already exists
   const existing = await db.query.applications.findFirst({
     where: eq(applications.nationalId, input.nationalId),
@@ -320,7 +449,7 @@ export async function registerApplicant(input: {
     };
   }
 
-  const hashedPassword = hashPassword(input.password);
+  const hashedPassword = await hashPassword(input.password);
 
   try {
     const [created] = await db
@@ -346,7 +475,7 @@ export async function registerApplicant(input: {
       })
       .returning();
 
-    await setSession({ nationalId: input.nationalId });
+    await setSession({ nationalId: input.nationalId, passwordHash: hashedPassword });
 
     const draftWithRelations = await db.query.applications.findFirst({
       where: eq(applications.id, created.id),
@@ -379,9 +508,10 @@ export async function requestPasswordResetPin(nationalId: string, email: string)
   }
 
   // Throttle: an applicant blocked for wrong attempts cannot keep requesting PINs.
-  const ipAddress = await getClientIp();
+  let ipAddress: string;
   try {
-    await checkApplicantRateLimit(nationalId);
+    ipAddress = await checkAuthIpLimit();
+    await checkRateLimit(`${nationalId}@${ipAddress}`);
   } catch (error: unknown) {
     return {
       success: false,
@@ -389,17 +519,18 @@ export async function requestPasswordResetPin(nationalId: string, email: string)
     };
   }
 
-  // Every request counts, including a wrong email, so nobody can flood an inbox or
-  // guess an address. The IP limit is loose because a whole school may share one IP.
+  // Every request from this IP counts, including a wrong email, so nobody can guess an
+  // address. The IP-wide limit is loose because a whole school may share one IP.
   const windowMs = 60 * 60 * 1000;
+  const tooManyRequests = {
+    success: false,
+    error: "คุณขอรหัส PIN บ่อยเกินไป กรุณาลองใหม่อีกครั้งใน 1 ชั่วโมง",
+  };
   if (
-    !checkInMemoryRateLimit(`pin:${nationalId}`, 5, windowMs) ||
+    !checkInMemoryRateLimit(`pin:${nationalId}@${ipAddress}`, 5, windowMs) ||
     !checkInMemoryRateLimit(`pin-ip:${ipAddress}`, 60, windowMs)
   ) {
-    return {
-      success: false,
-      error: "คุณขอรหัส PIN บ่อยเกินไป กรุณาลองใหม่อีกครั้งใน 1 ชั่วโมง",
-    };
+    return tooManyRequests;
   }
 
   const app = await db.query.applications.findFirst({
@@ -420,23 +551,34 @@ export async function requestPasswordResetPin(nationalId: string, email: string)
     };
   }
 
+  // Only requests with the right email count against the applicant across all IPs, so a
+  // stranger who just knows the national ID can't use up the owner's PIN requests.
+  if (!checkInMemoryRateLimit(`pin:${nationalId}`, 5, windowMs)) {
+    return tooManyRequests;
+  }
+
   const pin = generateNumericPin();
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 mins expiry
 
+  // Not `updatedAt`: a PIN isn't an edit to the application, and bumping it would make the
+  // server copy win over the applicant's unsent local edits
   await db
     .update(applications)
     .set({
-      resetPin: hashPassword(pin), // store a hash; the plaintext PIN is only emailed
+      resetPin: await hashPassword(pin), // store a hash; the plaintext PIN is only emailed
       resetPinExpiresAt: expiresAt,
-      updatedAt: new Date(),
     })
     .where(eq(applications.id, app.id));
+  await resetFailedAttempts(pinTriesKey(nationalId)); // a new PIN gets fresh tries
 
-  // Send email using Resend (falls back to console if API key is not configured)
   try {
-    await sendResetPinEmail(email, pin);
+    await sendResetPinEmail(app.email, pin);
   } catch (err) {
-    console.error("Failed to send reset PIN email via Resend, console fallback is active:", err);
+    console.error("Failed to send reset PIN email:", err instanceof Error ? err.message : err);
+    return {
+      success: false,
+      error: "ระบบไม่สามารถส่งอีเมลรหัส PIN ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งภายหลัง หรือติดต่อเจ้าหน้าที่",
+    };
   }
 
   return {
@@ -459,46 +601,12 @@ export async function verifyResetPin(input: {
     };
   }
 
-  // Brute-force protection: block after repeated wrong PIN attempts.
-  let attemptKey: string;
-  try {
-    attemptKey = await checkApplicantRateLimit(input.nationalId);
-  } catch (error: unknown) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "พยายามกรอกรหัส PIN ผิดบ่อยเกินไป กรุณาลองใหม่ภายหลัง",
-    };
+  const check = await checkResetPin(input.nationalId, input.pin);
+  if (!check.ok) {
+    return { success: false, error: check.error };
   }
 
-  const app = await db.query.applications.findFirst({
-    where: eq(applications.nationalId, input.nationalId),
-  });
-
-  if (!app || !app.resetPin || !app.resetPinExpiresAt) {
-    await incrementFailedAttempts(attemptKey);
-    return {
-      success: false,
-      error: "รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่",
-    };
-  }
-
-  const now = new Date();
-  if (now > new Date(app.resetPinExpiresAt)) {
-    return {
-      success: false,
-      error: "รหัส PIN นี้หมดอายุแล้ว กรุณาทำการร้องขอรหัสใหม่อีกครั้ง",
-    };
-  }
-
-  if (!verifyPassword(input.pin, app.resetPin)) {
-    await incrementFailedAttempts(attemptKey);
-    return {
-      success: false,
-      error: "รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง",
-    };
-  }
-
-  await resetFailedAttempts(attemptKey);
+  await clearApplicantAttempts(check.attemptKeys);
   return {
     success: true,
   };
@@ -526,62 +634,80 @@ export async function resetPasswordWithPin(input: {
     };
   }
 
-  // Brute-force protection: block after repeated wrong PIN attempts.
-  let attemptKey: string;
-  try {
-    attemptKey = await checkApplicantRateLimit(input.nationalId);
-  } catch (error: unknown) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "พยายามกรอกรหัส PIN ผิดบ่อยเกินไป กรุณาลองใหม่ภายหลัง",
-    };
+  const check = await checkResetPin(input.nationalId, input.pin);
+  if (!check.ok) {
+    return { success: false, error: check.error };
   }
 
-  const app = await db.query.applications.findFirst({
-    where: eq(applications.nationalId, input.nationalId),
-  });
+  await clearApplicantAttempts(check.attemptKeys);
+  const hashedPassword = await hashPassword(input.password);
 
-  if (!app || !app.resetPin || !app.resetPinExpiresAt) {
-    await incrementFailedAttempts(attemptKey);
+  // Changing the hash ends every existing session (see getSession). Matching on the PIN
+  // hash makes the PIN single-use even if two resets race. No `updatedAt`: not an edit.
+  const updated = await db
+    .update(applications)
+    .set({
+      passwordHash: hashedPassword,
+      resetPin: null,
+      resetPinExpiresAt: null,
+    })
+    .where(and(eq(applications.id, check.appId), eq(applications.resetPin, check.pinHash)))
+    .returning({ id: applications.id });
+
+  if (updated.length === 0) {
     return {
       success: false,
       error: "รหัส PIN ไม่ถูกต้องหรือยังไม่ได้ทำการร้องขอรหัสใหม่",
     };
   }
 
-  const now = new Date();
-  if (now > new Date(app.resetPinExpiresAt)) {
-    return {
-      success: false,
-      error: "รหัส PIN นี้หมดอายุแล้ว กรุณาทำการร้องขอรหัสใหม่อีกครั้ง",
-    };
-  }
-
-  if (!verifyPassword(input.pin, app.resetPin)) {
-    await incrementFailedAttempts(attemptKey);
-    return {
-      success: false,
-      error: "รหัส PIN ไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง",
-    };
-  }
-
-  await resetFailedAttempts(attemptKey);
-  const hashedPassword = hashPassword(input.password);
-
-  await db
-    .update(applications)
-    .set({
-      passwordHash: hashedPassword,
-      resetPin: null,
-      resetPinExpiresAt: null,
-      updatedAt: new Date(),
-    })
-    .where(eq(applications.id, app.id));
-
   return {
     success: true,
     message: "เปลี่ยนรหัสผ่านสำเร็จแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่",
   };
+}
+
+/**
+ * Changes the recovery email (where reset PINs are sent). Needs the current password, so a
+ * stolen session cookie alone can't redirect account recovery to someone else.
+ */
+export async function changeRecoveryEmail(input: { currentPassword: string; newEmail: string }) {
+  const session = await getSession();
+  if (!session) {
+    return { success: false, error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง" };
+  }
+
+  const newEmail = (input.newEmail || "").trim();
+  if (!z.string().email().safeParse(newEmail).success) {
+    return { success: false, error: "กรุณากรอกอีเมลให้ถูกต้องตามรูปแบบ" };
+  }
+  if (!input.currentPassword) {
+    return { success: false, error: "กรุณากรอกรหัสผ่านปัจจุบัน" };
+  }
+
+  let attemptKeys: string[];
+  try {
+    attemptKeys = await consumeApplicantAttempt(session.nationalId);
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "คุณถูกบล็อกการเข้าสู่ระบบชั่วคราว",
+    };
+  }
+
+  const app = await db.query.applications.findFirst({
+    where: eq(applications.nationalId, session.nationalId),
+    columns: { id: true, passwordHash: true },
+  });
+  if (!app?.passwordHash || !(await verifyPassword(input.currentPassword, app.passwordHash))) {
+    return { success: false, error: "รหัสผ่านปัจจุบันไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง" };
+  }
+
+  await clearApplicantAttempts(attemptKeys);
+  // No `updatedAt`: an account setting, not an edit to the application
+  await db.update(applications).set({ email: newEmail }).where(eq(applications.id, app.id));
+
+  return { success: true, email: newEmail, message: "เปลี่ยนอีเมลสำหรับกู้คืนบัญชีเรียบร้อยแล้ว" };
 }
 
 /**
@@ -669,34 +795,40 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
       return { success: false, error: "ใบสมัครถูกล็อกแล้ว ไม่สามารถบันทึกแบบร่างได้" };
     }
 
-    // Once submitted, data may only change through a new submission that staff review.
-    // Unsent edits stay in the applicant's browser.
-    if (app.status !== "draft") {
-      return { success: true, savedAt: null };
+    // Submitted or approved data may only change through a new submission that staff review,
+    // so those unsent edits stay in the applicant's browser. A rejected application is back
+    // in edit mode, so its corrections are saved like a draft and survive a logout.
+    if (app.status !== "draft" && app.status !== "rejected") {
+      return { success: true, savedAt: null, localOnly: true };
     }
 
-    const patch: Record<string, unknown> = {
-      updatedAt: new Date(),
-    };
+    const updatedAt = new Date();
+    const patch: Record<string, unknown> = { updatedAt };
 
+    // Values the database would refuse are left out, so one bad field never stops the
+    // rest of the form from being saved.
+    let order: number | null = null;
     if (input.personal) {
       if (input.personal.title !== undefined) patch.title = input.personal.title;
       if (input.personal.firstName) patch.firstName = input.personal.firstName;
       if (input.personal.lastName) patch.lastName = input.personal.lastName;
       if (input.personal.announcementOrder) {
-        const order =
+        const parsed =
           typeof input.personal.announcementOrder === "string"
             ? parseInt(input.personal.announcementOrder, 10)
             : input.personal.announcementOrder;
-        if (!isNaN(order) && order > 0) patch.announcementOrder = order;
+        if (Number.isInteger(parsed) && parsed > 0 && parsed <= MAX_ANNOUNCEMENT_ORDER) order = parsed;
       }
     }
 
     if (input.contactAddress) {
       const c = input.contactAddress;
-      if (c.email !== undefined) patch.email = c.email || null;
-      if (c.phone) patch.phone = c.phone;
-      if (c.guardianPhone) patch.guardianPhone = c.guardianPhone;
+      // The email is the account's recovery route: it only changes through
+      // changeRecoveryEmail, which asks for the current password.
+      const phone = normalizePhoneNumber(c.phone);
+      if (phone && phone.length <= 20) patch.phone = phone;
+      const guardianPhone = normalizePhoneNumber(c.guardianPhone);
+      if (guardianPhone && guardianPhone.length <= 20) patch.guardianPhone = guardianPhone;
       if (c.addressNo) patch.addressNo = c.addressNo;
       if (c.addressMoo !== undefined) patch.addressMoo = c.addressMoo || null;
       if (c.addressSoi !== undefined) patch.addressSoi = c.addressSoi || null;
@@ -704,7 +836,7 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
       if (c.addressSubdistrict) patch.addressSubdistrict = c.addressSubdistrict;
       if (c.addressDistrict) patch.addressDistrict = c.addressDistrict;
       if (c.addressProvince) patch.addressProvince = c.addressProvince;
-      if (c.addressZipcode) patch.addressZipcode = c.addressZipcode;
+      if (c.addressZipcode && c.addressZipcode.length <= 5) patch.addressZipcode = c.addressZipcode;
     }
 
     if (input.school) {
@@ -713,13 +845,35 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
     }
 
     if (input.gpaxInput && input.gpaxInput !== "" && !isNaN(parseFloat(input.gpaxInput))) {
-      patch.gpax = parseFloat(input.gpaxInput).toFixed(2);
+      const gpax = parseFloat(input.gpaxInput);
+      if (gpax >= 0 && gpax <= 4) patch.gpax = gpax.toFixed(2);
     }
 
     await db
       .update(applications)
       .set(patch as typeof applications.$inferInsert)
-      .where(eq(applications.id, app.id));
+      // Never write over an application that staff approved/ranked meanwhile.
+      .where(and(eq(applications.id, app.id), inArray(applications.status, ["draft", "rejected"])));
+
+    // The announcement order is saved on its own: an order that is wrong or already
+    // taken must not stop the name, phone and the rest from being saved.
+    let warning: string | undefined;
+    if (order !== null && order !== app.announcementOrder) {
+      const takenBy = await findSubmittedApplicationWithOrder(order, session.nationalId);
+      if (takenBy) {
+        warning = announcementOrderTakenMessage(order);
+      } else {
+        try {
+          await db
+            .update(applications)
+            .set({ announcementOrder: order })
+            .where(eq(applications.id, app.id));
+        } catch (error: unknown) {
+          if (!isAnnouncementOrderConflict(error)) throw error;
+          warning = announcementOrderTakenMessage(order);
+        }
+      }
+    }
 
     if (input.grades && input.grades.length > 0) {
       const gradeValues = input.grades
@@ -760,7 +914,8 @@ export async function saveApplicationDraft(input: SaveDraftInput) {
 
     await refreshSession({ nationalId: session.nationalId });
 
-    return { success: true, savedAt: new Date().toISOString() };
+    // The browser keeps this to tell its own autosave apart from a newer change elsewhere.
+    return { success: true, savedAt: updatedAt.toISOString(), warning };
   } catch (error: unknown) {
     const message = parseDatabaseError(error, "บันทึกแบบร่างไม่สำเร็จ");
     return { success: false, error: message };
@@ -841,6 +996,12 @@ export async function submitOrUpdateApplication(input: unknown) {
 
   const processedInput = {
     ...rawInput,
+    // "081-234-5678" is a valid number: compare and store the digits only
+    phone: typeof rawInput.phone === "string" ? normalizePhoneNumber(rawInput.phone) : rawInput.phone,
+    guardianPhone:
+      typeof rawInput.guardianPhone === "string"
+        ? normalizePhoneNumber(rawInput.guardianPhone)
+        : rawInput.guardianPhone,
     gpax: typeof rawInput.gpax === "string" ? parseFloat(rawInput.gpax) : rawInput.gpax,
     announcementOrder:
       typeof rawInput.announcementOrder === "string"
@@ -879,6 +1040,12 @@ export async function submitOrUpdateApplication(input: unknown) {
     };
   }
 
+  // An order already on a sent application is someone else's: say so plainly rather
+  // than fail on the database constraint.
+  if (await findSubmittedApplicationWithOrder(data.announcementOrder, data.nationalId)) {
+    return { success: false, error: announcementOrderTakenMessage(data.announcementOrder) };
+  }
+
   try {
     // 3. DB Transaction execution
     const updatedApplication = await db.transaction(async (tx) => {
@@ -909,7 +1076,7 @@ export async function submitOrUpdateApplication(input: unknown) {
             firstName: data.firstName,
             lastName: data.lastName,
             announcementOrder: data.announcementOrder,
-            email: data.email || null,
+            // email is the recovery route: it only changes through changeRecoveryEmail
             phone: data.phone,
             guardianPhone: data.guardianPhone,
             addressNo: data.addressNo,
@@ -945,7 +1112,6 @@ export async function submitOrUpdateApplication(input: unknown) {
             firstName: data.firstName,
             lastName: data.lastName,
             announcementOrder: data.announcementOrder,
-            email: data.email || null,
             phone: data.phone,
             guardianPhone: data.guardianPhone,
             addressNo: data.addressNo,

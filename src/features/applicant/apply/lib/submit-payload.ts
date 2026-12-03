@@ -1,3 +1,4 @@
+import { normalizePhoneNumber } from "@/features/applicant/phone";
 import type { ContactAddressForm, GradeRow, PersonalForm, SchoolForm } from "../types";
 
 type BuildApplicationSubmitPayloadInput = {
@@ -30,8 +31,8 @@ export function buildApplicationSubmitPayload({
     lastName: personal.lastName,
     announcementOrder: parseInt(personal.announcementOrder, 10),
     email: contactAddress.email,
-    phone: contactAddress.phone,
-    guardianPhone: contactAddress.guardianPhone,
+    phone: normalizePhoneNumber(contactAddress.phone),
+    guardianPhone: normalizePhoneNumber(contactAddress.guardianPhone),
     addressNo: contactAddress.addressNo,
     addressMoo: contactAddress.addressMoo,
     addressSoi: contactAddress.addressSoi,

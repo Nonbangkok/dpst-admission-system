@@ -8,28 +8,51 @@ import {
   rejectApplicationAction,
 } from "../actions";
 
+const toVersion = (value: Date | string) => new Date(value).toISOString();
+
+const UNSAVED_EDITS_ERROR = "มีการแก้ไขผลการเรียนที่ยังไม่ได้บันทึก กรุณากด \"บันทึกคะแนนเกรด\" ก่อนอนุมัติใบสมัคร";
+
+/** Message for a server action that threw instead of returning (network, expired session, server error). */
+export function describeActionFailure(error: unknown): string {
+  console.error("Admin action failed:", error);
+  return "ไม่สามารถติดต่อเซิร์ฟเวอร์ได้ หรือเซสชันผู้ดูแลระบบหมดอายุ กรุณาลองใหม่ หรือเข้าสู่ระบบใหม่อีกครั้ง";
+}
+
+export type ActionFailureResult = { error?: string; code?: string };
+
+function gradesDiffer(a: Grade[], b: Grade[]): boolean {
+  if (a.length !== b.length) return true;
+  return a.some((g) => {
+    const orig = b.find((o) => o.id === g.id);
+    return (
+      !orig ||
+      g.courseCode !== orig.courseCode ||
+      g.courseName !== orig.courseName ||
+      g.credit !== orig.credit ||
+      g.grade !== orig.grade
+    );
+  });
+}
+
 export function useReviewCanvasController(application: Application) {
   const router = useRouter();
 
   // Check if application is read-only (status is ranked or exported)
   const isReadOnly = application.status === "ranked" || application.status === "exported";
 
-  // 1. Dynamic state for course grades
-  const [grades, setGrades] = useState<Grade[]>(application.grades);
+  const serverVersion = toVersion(application.updatedAt);
 
-  // Check if there are any edits made to grades compared to original application
-  const isChanged = useMemo(() => {
-    return grades.some((g) => {
-      const orig = application.grades.find((o) => o.id === g.id);
-      if (!orig) return false;
-      return (
-        g.courseCode !== orig.courseCode ||
-        g.courseName !== orig.courseName ||
-        g.credit !== orig.credit ||
-        g.grade !== orig.grade
-      );
-    });
-  }, [grades, application.grades]);
+  // 1. Course grades on screen, the server copy they were loaded from, and that copy's version.
+  //    `loadedVersion` is what Save and Approve send: the version the reviewer actually sees.
+  const [grades, setGrades] = useState<Grade[]>(application.grades);
+  const [baseline, setBaseline] = useState<Grade[]>(application.grades);
+  const [loadedVersion, setLoadedVersion] = useState(serverVersion);
+  const [syncedVersion, setSyncedVersion] = useState(serverVersion);
+  // Server data changed while the reviewer had unsaved edits
+  const [hasConflict, setHasConflict] = useState(false);
+
+  // Check if there are any edits made to grades compared to what was loaded
+  const isChanged = useMemo(() => gradesDiffer(grades, baseline), [grades, baseline]);
 
   // 2. State for Reject workflow
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
@@ -41,6 +64,63 @@ export function useReviewCanvasController(application: Application) {
   const [isRejecting, setIsRejecting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  // Show a link to the login page: the admin session expired (or the server couldn't be reached)
+  const [needsLogin, setNeedsLogin] = useState(false);
+
+  const clearMessages = () => {
+    setActionError(null);
+    setActionSuccess(null);
+    setNeedsLogin(false);
+  };
+  const reportSuccess = (message: string) => {
+    setActionError(null);
+    setNeedsLogin(false);
+    setActionSuccess(message);
+  };
+  const reportError = (result: ActionFailureResult, fallback: string) => {
+    setActionSuccess(null);
+    setActionError(result.error || fallback);
+    setNeedsLogin(result.code === "UNAUTHORIZED");
+  };
+  const reportThrown = (error: unknown) => {
+    setActionSuccess(null);
+    setActionError(describeActionFailure(error));
+    setNeedsLogin(true);
+  };
+
+  // New server data (router.refresh, revalidation): adopt it unless it would wipe unsaved edits.
+  if (serverVersion !== syncedVersion) {
+    setSyncedVersion(serverVersion);
+    const isOwnChange = serverVersion === loadedVersion;
+    if (!isChanged) {
+      setGrades(application.grades);
+      setBaseline(application.grades);
+      setLoadedVersion(serverVersion);
+      setHasConflict(false);
+      if (!isOwnChange) {
+        setActionSuccess(null);
+        setNeedsLogin(false);
+        setActionError("ข้อมูลใบสมัครนี้เพิ่งถูกแก้ไข หน้าจอแสดงข้อมูลล่าสุดแล้ว กรุณาตรวจทานอีกครั้งก่อนดำเนินการ");
+      }
+    } else if (!isOwnChange) {
+      setHasConflict(true);
+    }
+  }
+
+  /** Records a version produced by this reviewer's own action, so it isn't mistaken for someone else's edit. */
+  const adoptVersion = (version: string) => {
+    setLoadedVersion(version);
+  };
+
+  /** Drops local grade edits and shows the latest server data. */
+  const reloadLatest = () => {
+    setGrades(application.grades);
+    setBaseline(application.grades);
+    setLoadedVersion(serverVersion);
+    setHasConflict(false);
+    clearMessages();
+    router.refresh();
+  };
 
   // Compute live averages on the client side whenever grades change
   const liveAverages = useMemo(() => {
@@ -108,10 +188,10 @@ export function useReviewCanvasController(application: Application) {
   // Save modified grades action
   const handleSaveGrades = async () => {
     setIsSaving(true);
-    setActionError(null);
-    setActionSuccess(null);
+    clearMessages();
 
-    const edits = grades.map((g) => ({
+    const saving = grades;
+    const edits = saving.map((g) => ({
       id: g.id,
       credit: g.credit,
       grade: g.grade,
@@ -119,38 +199,62 @@ export function useReviewCanvasController(application: Application) {
       courseName: g.courseName,
     }));
 
-    const result = await updateApplicationGradesAction(application.id, edits);
-
-    setIsSaving(false);
-    if (result.success) {
-      setActionSuccess("บันทึกข้อมูลผลการเรียนที่แก้ไขเรียบร้อยแล้ว!");
-      router.refresh();
-    } else {
-      setActionError(result.error || "ไม่สามารถบันทึกข้อมูลได้");
+    try {
+      const result = await updateApplicationGradesAction(application.id, loadedVersion, edits);
+      if (result.success) {
+        setBaseline(saving);
+        adoptVersion(result.updatedAt);
+        reportSuccess("บันทึกข้อมูลผลการเรียนที่แก้ไขเรียบร้อยแล้ว!");
+        router.refresh();
+      } else {
+        if (result.code === "CONFLICT") {
+          setHasConflict(true);
+          router.refresh();
+        }
+        reportError(result, "ไม่สามารถบันทึกข้อมูลได้");
+      }
+    } catch (error) {
+      reportThrown(error);
+    } finally {
+      setIsSaving(false);
     }
   };
 
   // Approve action
   const handleApprove = async () => {
+    if (isChanged) {
+      reportError({ error: UNSAVED_EDITS_ERROR }, UNSAVED_EDITS_ERROR);
+      return;
+    }
+    if (hasConflict) {
+      reportError({}, "ข้อมูลบนหน้าจอไม่ใช่ฉบับล่าสุด กรุณาโหลดข้อมูลล่าสุดก่อนอนุมัติ");
+      return;
+    }
     if (!confirm("คุณยืนยันที่จะอนุมัติเอกสารและผลการเรียนของผู้สมัครรายนี้ใช่หรือไม่?")) {
       return;
     }
 
     setIsApproving(true);
-    setActionError(null);
-    setActionSuccess(null);
+    clearMessages();
 
-    const result = await approveApplicationAction(application.id, {
-      updatedAt: application.updatedAt,
-      attachmentIds: application.attachments.map((a) => a.id),
-    });
-
-    setIsApproving(false);
-    if (result.success) {
-      setActionSuccess("อนุมัติใบสมัครนี้ผ่านเกณฑ์สำเร็จ!");
-      router.refresh();
-    } else {
-      setActionError(result.error || "เกิดข้อผิดพลาดในการอนุมัติ");
+    try {
+      const result = await approveApplicationAction(application.id, {
+        updatedAt: loadedVersion,
+        status: application.status,
+        attachmentIds: application.attachments.map((a) => a.id),
+      });
+      if (result.success) {
+        adoptVersion(result.updatedAt);
+        reportSuccess("อนุมัติใบสมัครนี้ผ่านเกณฑ์สำเร็จ!");
+        router.refresh();
+      } else {
+        if (result.code === "CONFLICT") router.refresh();
+        reportError(result, "เกิดข้อผิดพลาดในการอนุมัติ");
+      }
+    } catch (error) {
+      reportThrown(error);
+    } finally {
+      setIsApproving(false);
     }
   };
 
@@ -162,18 +266,28 @@ export function useReviewCanvasController(application: Application) {
     }
 
     setIsRejecting(true);
-    setActionError(null);
-    setActionSuccess(null);
+    clearMessages();
 
-    const result = await rejectApplicationAction(application.id, rejectReason);
-
-    setIsRejecting(false);
-    setIsRejectModalOpen(false);
-    if (result.success) {
-      setActionSuccess("ส่งกลับใบสมัครเพื่อให้แก้ไขข้อมูลเรียบร้อยแล้ว");
-      router.refresh();
-    } else {
-      setActionError(result.error || "เกิดข้อผิดพลาดในการส่งกลับ");
+    try {
+      const result = await rejectApplicationAction(application.id, rejectReason);
+      setIsRejectModalOpen(false);
+      if (result.success) {
+        adoptVersion(result.updatedAt);
+        const emailNote =
+          result.emailOutcome === "sent"
+            ? " และส่งอีเมลแจ้งผู้สมัครแล้ว"
+            : result.emailOutcome === "failed"
+              ? " (ส่งอีเมลแจ้งผู้สมัครไม่สำเร็จ กรุณาติดต่อผู้สมัครทางโทรศัพท์)"
+              : " (ผู้สมัครไม่มีอีเมล กรุณาติดต่อทางโทรศัพท์)";
+        reportSuccess(`ส่งกลับใบสมัครเพื่อให้แก้ไขข้อมูลเรียบร้อยแล้ว${emailNote}`);
+        router.refresh();
+      } else {
+        reportError(result, "เกิดข้อผิดพลาดในการส่งกลับ");
+      }
+    } catch (error) {
+      reportThrown(error);
+    } finally {
+      setIsRejecting(false);
     }
   };
 
@@ -181,6 +295,10 @@ export function useReviewCanvasController(application: Application) {
     isReadOnly,
     grades,
     isChanged,
+    hasConflict,
+    loadedVersion,
+    adoptVersion,
+    reloadLatest,
     isRejectModalOpen,
     setIsRejectModalOpen,
     rejectReason,
@@ -190,8 +308,10 @@ export function useReviewCanvasController(application: Application) {
     isRejecting,
     actionError,
     actionSuccess,
-    setActionError,
-    setActionSuccess,
+    needsLogin,
+    reportSuccess,
+    reportError,
+    reportThrown,
     liveAverages,
     semesterGrades,
     handleGradeChange,

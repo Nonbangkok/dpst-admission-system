@@ -67,9 +67,17 @@ vi.mock("@/db", () => {
       },
     },
     transaction: vi.fn(),
+    // Atomic attempt counter upsert (login_attempts)
+    execute: vi.fn().mockResolvedValue([{ attempts: 1, blocked_until: null }]),
     update: vi.fn().mockReturnValue(chain),
     delete: vi.fn().mockReturnValue(chain),
     insert: vi.fn().mockReturnValue(chain),
+    // Announcement-order lookups: no other application holds the order unless a test says so
+    select: vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([]) }),
+      }),
+    }),
   };
   return {
     db: mockDb,
@@ -138,7 +146,7 @@ describe("Applicant Actions", () => {
     });
 
     it("returns error for incorrect password", async () => {
-      const correctHash = hashPassword("correct-password");
+      const correctHash = await hashPassword("correct-password");
       const mockApp = {
         id: 42,
         nationalId: "1200100412340",
@@ -151,7 +159,7 @@ describe("Applicant Actions", () => {
     });
 
     it("logs in successfully if password is correct", async () => {
-      const correctHash = hashPassword("correct-password");
+      const correctHash = await hashPassword("correct-password");
       const mockApp = {
         id: 42,
         status: "submitted",
@@ -248,6 +256,21 @@ describe("Applicant Actions", () => {
     expect(db.update).not.toHaveBeenCalled();
   });
 
+  it("saves a rejected applicant's corrections but never the recovery email", async () => {
+    await setSession({ nationalId: "1200100412340" });
+    vi.mocked(db.query.applications.findFirst).mockResolvedValue({ id: 1, status: "rejected", announcementOrder: 5 } as never);
+    const res = await saveApplicationDraft({
+      contactAddress: { email: "attacker@example.com", phone: "081-234-5678" },
+      personal: { firstName: "แก้ไข" },
+    });
+    vi.mocked(db.query.applications.findFirst).mockReset();
+    expect(res.success).toBe(true);
+    const patch = vi.mocked(db.update).mock.results[0].value.set.mock.calls[0][0];
+    expect(patch.firstName).toBe("แก้ไข");
+    expect(patch.phone).toBe("0812345678");
+    expect(patch).not.toHaveProperty("email");
+  });
+
   describe("submitOrUpdateApplication", () => {
     const validFormInput = {
       nationalId: "1200100412340",
@@ -328,6 +351,56 @@ describe("Applicant Actions", () => {
       const res = await submitOrUpdateApplication(validFormInput);
       expect(res.success).toBe(true);
       expect(mockTx.update).toHaveBeenCalled();
+    });
+
+    it("explains when the announcement order belongs to another sent application", async () => {
+      const { setSession } = await import("@/server/auth/session");
+      await setSession({ nationalId: "1200100412340" });
+      vi.mocked(db.select).mockReturnValueOnce({
+        from: () => ({ where: () => ({ limit: () => Promise.resolve([{ id: 7 }]) }) }),
+      } as never);
+
+      const res = await submitOrUpdateApplication(validFormInput);
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("ลำดับที่ 42");
+      expect(res.error).toContain("ถูกใช้โดยใบสมัครอื่น");
+      expect(db.transaction).not.toHaveBeenCalled();
+    });
+
+    it("stores phone numbers as digits when typed with dashes", async () => {
+      const { setSession } = await import("@/server/auth/session");
+      await setSession({ nationalId: "1200100412340" });
+      const values = vi.fn().mockReturnValue({ returning: vi.fn().mockReturnValue([{ id: 5 }]) });
+      vi.mocked(db.transaction).mockImplementation(async (callback) => {
+        const mockTx = {
+          query: { applications: { findFirst: vi.fn().mockResolvedValue(undefined) } },
+          insert: vi.fn().mockReturnValue({ values }),
+        };
+        return (callback as unknown as (tx: typeof mockTx) => unknown)(mockTx);
+      });
+
+      const res = await submitOrUpdateApplication({ ...validFormInput, phone: "081-234-5678" });
+      expect(res.success).toBe(true);
+      expect(values.mock.calls[0][0].phone).toBe("0812345678");
+    });
+
+    it("never changes the recovery email on submit", async () => {
+      const { setSession } = await import("@/server/auth/session");
+      await setSession({ nationalId: "1200100412340" });
+      const set = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(true) });
+      vi.mocked(db.transaction).mockImplementation(async (callback) => {
+        const mockTx = {
+          query: { applications: { findFirst: vi.fn().mockResolvedValue({ id: 42, status: "draft" }) } },
+          update: vi.fn().mockReturnValue({ set }),
+          delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(true) }),
+          insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(true) }),
+        };
+        return (callback as unknown as (tx: typeof mockTx) => unknown)(mockTx);
+      });
+
+      const res = await submitOrUpdateApplication({ ...validFormInput, email: "attacker@example.com" });
+      expect(res.success).toBe(true);
+      expect(set.mock.calls[0][0]).not.toHaveProperty("email");
     });
 
     it("prevents updates if session is invalid or mismatches", async () => {
@@ -428,7 +501,7 @@ describe("Applicant Actions", () => {
       const mockApp = {
         id: 1,
         nationalId: "1200100412340",
-        resetPin: hashPassword("123456"), // PINs are stored hashed
+        resetPin: await hashPassword("123456"), // PINs are stored hashed
         resetPinExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
       };
       vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);
@@ -454,7 +527,7 @@ describe("Applicant Actions", () => {
       const mockApp = {
         id: 1,
         nationalId: "1200100412340",
-        resetPin: hashPassword("123456"), // PINs are stored hashed
+        resetPin: await hashPassword("123456"), // PINs are stored hashed
         resetPinExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
       };
       vi.mocked(db.query.applications.findFirst).mockResolvedValueOnce(mockApp as never);

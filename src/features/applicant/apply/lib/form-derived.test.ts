@@ -119,6 +119,30 @@ describe("form-derived", () => {
     });
   });
 
+  it("checks phone numbers by their digits, whatever the formatting", () => {
+    const contactAddress: ContactAddressForm = {
+      email: "",
+      phone: "081-234-5678",
+      guardianPhone: "081-234-56",
+      addressNo: "1",
+      addressMoo: "",
+      addressSoi: "",
+      addressRoad: "",
+      addressSubdistrict: "สะเตง",
+      addressDistrict: "เมือง",
+      addressProvince: "ยะลา",
+      addressZipcode: "95000",
+    };
+    const errors = buildFieldErrors(
+      { title: "นาย", firstName: "ก", lastName: "ข", announcementOrder: "1" },
+      contactAddress,
+      { schoolName: "ร", schoolProvince: "ยะลา" },
+      "3.20"
+    );
+    expect(errors.phone).toBeUndefined();
+    expect(errors.guardianPhone).toBe("เบอร์โทรศัพท์ผู้ปกครองไม่ถูกต้อง");
+  });
+
   it("calculates progress from visited and valid steps", () => {
     const percent = buildProgressPercent(
       { 1: true, 2: true, 3: true },

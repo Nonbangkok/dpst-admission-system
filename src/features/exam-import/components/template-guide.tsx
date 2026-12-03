@@ -134,7 +134,7 @@ export function TemplateGuide({ downloadTemplate }: TemplateGuideProps) {
       </div>
 
       <div className="text-[10px] text-slate-500 dark:text-zinc-500 font-bold bg-slate-100/50 dark:bg-zinc-950/10 p-3 rounded-none leading-relaxed">
-        💡 **คำแนะนำการจับคู่ (Automatic Mapping):** ระบบวิเคราะห์หัวตารางอัจฉริยะ (Smart Header Resolver) ของพอร์ทัลจะทำการจับคู่คอลัมน์โดยไม่จำกัดตัวพิมพ์เล็ก-ใหญ่ และพิจารณาจากคำที่มี เช่น &quot;เลขประจำตัวสอบ&quot;, &quot;ลำดับประกาศ&quot;, &quot;คณิต&quot;, &quot;วิทย์&quot; เพื่อให้สามารถใช้ไฟล์ Excel จากคณะกรรมการกลางนำเข้าได้อย่างยืดหยุ่นที่สุด
+        💡 **คำแนะนำการจับคู่ (Automatic Mapping):** ระบบวิเคราะห์หัวตารางอัจฉริยะ (Smart Header Resolver) ของพอร์ทัลจะทำการจับคู่คอลัมน์โดยไม่จำกัดตัวพิมพ์เล็ก-ใหญ่ และพิจารณาจากคำที่มี เช่น &quot;เลขประจำตัวสอบ&quot;, &quot;ลำดับประกาศ&quot;, &quot;คณิต&quot;, &quot;วิทย์&quot; เพื่อให้สามารถใช้ไฟล์ Excel จากคณะกรรมการกลางนำเข้าได้อย่างยืดหยุ่นที่สุด หากมีหลายคอลัมน์ที่อาจตรงกัน (เช่น &quot;คณิต 1&quot; และ &quot;คณิต 2&quot;) ระบบจะไม่เดาและแจ้งให้แก้ชื่อหัวตาราง ส่วนคอลัมน์คะแนนรวม/GPA และคอลัมน์ &quot;ลำดับที่&quot; จะไม่ถูกนำมาใช้
       </div>
     </div>
   );

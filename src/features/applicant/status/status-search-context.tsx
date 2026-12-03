@@ -1,9 +1,9 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
-import { useSearchParams } from "next/navigation";
 import { getApplicationStatus } from "@/features/applicant/actions";
 import { isValidNationalId } from "@/lib/national-id";
+import { takeStatusHandoff } from "./status-handoff";
 
 type StatusSearchContextValue = {
   nationalId: string;
@@ -19,10 +19,7 @@ type StatusSearchContextValue = {
 const StatusSearchContext = createContext<StatusSearchContextValue | null>(null);
 
 export function StatusSearchProvider({ children }: { children: React.ReactNode }) {
-  const searchParams = useSearchParams();
-  const initialId = searchParams.get("nationalId") || "";
-
-  const [nationalId, setNationalId] = useState(initialId);
+  const [nationalId, setNationalId] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [application, setApplication] = useState<Record<string, unknown> | null>(null);
@@ -54,19 +51,26 @@ export function StatusSearchProvider({ children }: { children: React.ReactNode }
     }
   }, []);
 
+  // The apply flow hands the ID over in sessionStorage; old links may still carry
+  // ?nationalId=, which is used once and then removed from the address bar.
   useEffect(() => {
-    if (!initialId || !isValidNationalId(initialId)) {
-      return;
-    }
-
     const timeoutId = window.setTimeout(() => {
+      const url = new URL(window.location.href);
+      const fromUrl = url.searchParams.get("nationalId");
+      if (fromUrl !== null) {
+        url.searchParams.delete("nationalId");
+        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      }
+      const initialId = takeStatusHandoff() || fromUrl || "";
+      if (!isValidNationalId(initialId)) return;
+      setNationalId(initialId);
       void handleSearch(initialId);
     }, 0);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [initialId, handleSearch]);
+  }, [handleSearch]);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();

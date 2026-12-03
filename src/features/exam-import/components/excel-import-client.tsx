@@ -1,7 +1,7 @@
 "use client";
 
 import { useExcelImportController } from "@/features/exam-import/hooks/use-excel-import-controller";
-import { FileSpreadsheet, CheckCircle, AlertCircle } from "lucide-react";
+import { FileSpreadsheet, CheckCircle, AlertCircle, AlertTriangle } from "lucide-react";
 import DashboardWrapper from "@/app/admin/(dashboard)/dashboard-wrapper";
 import { UploadDropzone } from "./upload-dropzone";
 import { TemplateGuide } from "./template-guide";
@@ -76,6 +76,12 @@ export default function ExcelImportClient() {
       {/* Preflight Summary Table Canvas */}
       {parseResult && (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+          {parseResult.warning && (
+            <div className="flex items-start gap-3 bg-amber-50 border border-l-4 border-amber-200 border-l-amber-500 dark:bg-amber-950/20 dark:border-amber-900/30 text-amber-800 dark:text-amber-400 p-4">
+              <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+              <p className="text-xs font-semibold leading-relaxed">{parseResult.warning}</p>
+            </div>
+          )}
           <PreflightSummary
             fileName={file?.name || ""}
             fileSize={file?.size || 0}

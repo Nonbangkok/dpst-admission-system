@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Sarabun, Prompt } from "next/font/google";
 import { DynamicFontProvider } from "@/components/shared/dynamic-font-provider";
+import { AcademicYearProvider } from "@/components/shared/academic-year";
+import { getAcademicYear, getSystemSettings } from "@/lib/system-settings";
 import "./globals.css";
 
 const inter = Inter({
@@ -78,7 +80,9 @@ export default function RootLayout({
   return (
     <html lang="th" className={`${inter.variable} ${sarabun.variable} ${prompt.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
-        <DynamicFontProvider>{children}</DynamicFontProvider>
+        <DynamicFontProvider>
+          <AcademicYearProvider year={getAcademicYear(getSystemSettings())}>{children}</AcademicYearProvider>
+        </DynamicFontProvider>
       </body>
     </html>
   );

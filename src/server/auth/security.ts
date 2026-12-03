@@ -1,9 +1,13 @@
 import { db } from "@/db";
 import { auditLogs, loginAttempts } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getAdminSession } from "./admin-session";
-import { pbkdf2Sync, randomBytes, timingSafeEqual, createHash } from "crypto";
+import { pbkdf2, randomBytes, timingSafeEqual, createHash } from "crypto";
+import { promisify } from "util";
+
+// Async so hashing (~100ms of CPU) runs on the libuv pool instead of blocking every request
+const pbkdf2Async = promisify(pbkdf2);
 
 const PBKDF2_ITERATIONS = 210000; // OWASP-recommended minimum for PBKDF2-HMAC-SHA512
 const PBKDF2_KEYLEN = 64;
@@ -56,81 +60,88 @@ export async function recordAuditLog(
   }
 }
 
-/**
- * Checks if the IP address is currently blocked due to excessive failed login attempts.
- * If blocked, throws an Error with a user-friendly message.
- */
-export async function checkRateLimit(ipAddress: string): Promise<void> {
-  const record = await db.query.loginAttempts.findFirst({
-    where: eq(loginAttempts.ipAddress, ipAddress),
-  });
-
-  if (record && record.blockedUntil) {
-    const blockedUntil = new Date(record.blockedUntil);
-    const now = new Date();
-    
-    if (blockedUntil > now) {
-      const waitMinutes = Math.ceil((blockedUntil.getTime() - now.getTime()) / (60 * 1000));
-      throw new Error(`คุณถูกระงับการเข้าสู่ระบบชั่วคราว กรุณาลองอีกครั้งในอีก ${waitMinutes} นาที`);
-    } else {
-      // Block period has expired, reset attempts in DB
-      await db
-        .update(loginAttempts)
-        .set({
-          attempts: 0,
-          blockedUntil: null,
-          lastAttemptAt: new Date(),
-        })
-        .where(eq(loginAttempts.ipAddress, ipAddress));
-    }
-  }
+function blockedMessage(blockedUntil: Date): string {
+  const waitMinutes = Math.max(1, Math.ceil((blockedUntil.getTime() - Date.now()) / (60 * 1000)));
+  return `คุณถูกระงับการเข้าสู่ระบบชั่วคราว กรุณาลองอีกครั้งในอีก ${waitMinutes} นาที`;
 }
 
 /**
- * Increments failed attempts for an IP address.
- * Blocks the IP for 15 minutes after 5 consecutive failures.
+ * Read-only check: throws a user-friendly Error if the key is currently blocked.
+ * Use `consumeLoginAttempt` for anything that verifies a secret.
  */
-export async function incrementFailedAttempts(ipAddress: string): Promise<{ attempts: number; blockedUntil: Date | null }> {
+export async function checkRateLimit(key: string): Promise<void> {
   const record = await db.query.loginAttempts.findFirst({
-    where: eq(loginAttempts.ipAddress, ipAddress),
+    where: eq(loginAttempts.ipAddress, key),
   });
-
-  const now = new Date();
-  let attempts = 1;
-  let blockedUntil: Date | null = null;
-
-  if (record) {
-    // Old mistakes don't count towards a new block
-    const isRecent = now.getTime() - new Date(record.lastAttemptAt).getTime() < 15 * 60 * 1000;
-    attempts = isRecent ? record.attempts + 1 : 1;
-    if (attempts >= 5) {
-      blockedUntil = new Date(now.getTime() + 15 * 60 * 1000); // Block for 15 minutes
-    }
-    
-    await db
-      .update(loginAttempts)
-      .set({
-        attempts,
-        blockedUntil,
-        lastAttemptAt: now,
-      })
-      .where(eq(loginAttempts.ipAddress, ipAddress));
-  } else {
-    await db.insert(loginAttempts).values({
-      ipAddress,
-      attempts: 1,
-      lastAttemptAt: now,
-      blockedUntil: null,
-    });
+  if (record?.blockedUntil && new Date(record.blockedUntil) > new Date()) {
+    throw new Error(blockedMessage(new Date(record.blockedUntil)));
   }
+}
 
-  return { attempts, blockedUntil };
+export type AttemptRule = {
+  /** e.g. "admin@<ip>", "admin", "<nationalId>@<ip>", "<nationalId>" */
+  key: string;
+  /** Attempts allowed within the window; the next one is refused and blocks the key */
+  limit: number;
+  windowMinutes?: number;
+  blockMinutes?: number;
+};
+
+/**
+ * Counts one attempt against a key in a single atomic upsert and returns the new count.
+ * While blocked, the counter is left alone. Concurrent requests are serialized by the
+ * row lock, so parallel guesses can't all slip past the limit.
+ */
+export async function bumpAttemptCounter(rule: AttemptRule): Promise<{ attempts: number; blockedUntil: Date | null }> {
+  const windowSec = (rule.windowMinutes ?? 15) * 60;
+  const blockSec = (rule.blockMinutes ?? 15) * 60;
+  const rows = await db.execute<{ attempts: number; blocked_until: Date | string | null }>(sql`
+    INSERT INTO login_attempts AS la (ip_address, attempts, last_attempt_at, blocked_until)
+    VALUES (${rule.key}, 1, now(), NULL)
+    ON CONFLICT (ip_address) DO UPDATE SET
+      attempts = CASE
+        WHEN la.blocked_until > now() THEN la.attempts
+        WHEN la.last_attempt_at < now() - ${windowSec}::int * interval '1 second' THEN 1
+        ELSE la.attempts + 1
+      END,
+      last_attempt_at = CASE WHEN la.blocked_until > now() THEN la.last_attempt_at ELSE now() END,
+      blocked_until = CASE
+        WHEN la.blocked_until > now() THEN la.blocked_until
+        WHEN la.last_attempt_at >= now() - ${windowSec}::int * interval '1 second'
+          AND la.attempts + 1 > ${rule.limit}::int THEN now() + ${blockSec}::int * interval '1 second'
+        ELSE NULL
+      END
+    RETURNING attempts, blocked_until
+  `);
+  const row = rows[0];
+  return {
+    attempts: Number(row.attempts),
+    blockedUntil: row.blocked_until ? new Date(row.blocked_until) : null,
+  };
 }
 
 /**
- * Resets failed login attempts for an IP address upon successful login.
+ * Counts this attempt against every rule BEFORE the secret is checked and throws a
+ * user-friendly Error if any of them is (now) blocked. Rules are applied in order and
+ * stop at the first block. Call `resetFailedAttempts` for a key once the secret is correct.
+ * Returns the attempt count of the first rule.
  */
-export async function resetFailedAttempts(ipAddress: string): Promise<void> {
+export async function consumeLoginAttempt(rules: AttemptRule[]): Promise<{ attempts: number }> {
+  let first = 0;
+  for (const [index, rule] of rules.entries()) {
+    const { attempts, blockedUntil } = await bumpAttemptCounter(rule);
+    if (index === 0) first = attempts;
+    if (blockedUntil && blockedUntil > new Date()) {
+      throw new Error(blockedMessage(blockedUntil));
+    }
+  }
+  return { attempts: first };
+}
+
+/**
+ * Clears the counter for a key after the secret was entered correctly.
+ */
+export async function resetFailedAttempts(key: string): Promise<void> {
   await db
     .update(loginAttempts)
     .set({
@@ -138,16 +149,16 @@ export async function resetFailedAttempts(ipAddress: string): Promise<void> {
       blockedUntil: null,
       lastAttemptAt: new Date(),
     })
-    .where(eq(loginAttempts.ipAddress, ipAddress));
+    .where(eq(loginAttempts.ipAddress, key));
 }
 
 /**
  * Hashes a password using PBKDF2-HMAC-SHA512 with a random salt.
  * Format: `pbkdf2$<iterations>$<saltHex>$<hashHex>`
  */
-export function hashPassword(password: string): string {
+export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString("hex");
-  const hash = pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, PBKDF2_KEYLEN, "sha512").toString("hex");
+  const hash = (await pbkdf2Async(password, salt, PBKDF2_ITERATIONS, PBKDF2_KEYLEN, "sha512")).toString("hex");
   return `pbkdf2$${PBKDF2_ITERATIONS}$${salt}$${hash}`;
 }
 
@@ -156,7 +167,7 @@ export function hashPassword(password: string): string {
  * Supports the current `pbkdf2$iter$salt$hash` format and the legacy `salt:hash`
  * format (10k iterations) so pre-existing accounts keep working.
  */
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   let iterations: number;
   let salt: string;
   let hash: string;
@@ -176,7 +187,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 
   if (!salt || !hash || !Number.isFinite(iterations) || iterations <= 0) return false;
 
-  const computed = pbkdf2Sync(password, salt, iterations, PBKDF2_KEYLEN, "sha512");
+  const computed = await pbkdf2Async(password, salt, iterations, PBKDF2_KEYLEN, "sha512");
   let stored: Buffer;
   try {
     stored = Buffer.from(hash, "hex");

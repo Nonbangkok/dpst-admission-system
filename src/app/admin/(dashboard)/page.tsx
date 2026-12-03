@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getAdminSession } from "@/server/auth/admin-session";
 import { db } from "@/db";
 import { applications } from "@/db/schema";
-import { eq, sql, desc } from "drizzle-orm";
+import { eq, inArray, sql, desc } from "drizzle-orm";
 import { TrendingUp } from "lucide-react";
 import { StatsCards } from "@/features/admin-dashboard/components/stats-cards";
 import { GradeAnalytics } from "@/features/admin-dashboard/components/grade-analytics";
@@ -24,7 +24,11 @@ export default async function AdminDashboardPage() {
   const allApps = await db.select({ count: sql<number>`count(*)` }).from(applications);
   const draftApps = await db.select({ count: sql<number>`count(*)` }).from(applications).where(eq(applications.status, "draft"));
   const submittedApps = await db.select({ count: sql<number>`count(*)` }).from(applications).where(eq(applications.status, "submitted"));
-  const approvedApps = await db.select({ count: sql<number>`count(*)` }).from(applications).where(eq(applications.status, "approved"));
+  // Ranked and exported applications were approved first: count them too, or the card drops to 0 after ranking
+  const approvedApps = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(applications)
+    .where(inArray(applications.status, ["approved", "ranked", "exported"]));
   const rejectedApps = await db.select({ count: sql<number>`count(*)` }).from(applications).where(eq(applications.status, "rejected"));
 
   const stats = {

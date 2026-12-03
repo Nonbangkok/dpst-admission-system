@@ -3,6 +3,10 @@ import { getNewsPosts } from "@/features/news/actions";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
+// Build the sitemap per request: it lists news posts, which change at runtime.
+// (A prerendered sitemap would only ever list the posts that existed at build time.)
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [
     { url: SITE_URL, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },

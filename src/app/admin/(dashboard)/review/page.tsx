@@ -2,28 +2,17 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/server/auth/admin-session";
 import Link from "next/link";
-import { db } from "@/db";
-import { applications } from "@/db/schema";
-import { like, or, eq, and, desc } from "drizzle-orm";
-import { Search, Filter, RefreshCw, FileSearch } from "lucide-react";
+import { Search, Filter, RefreshCw, FileSearch, ChevronLeft, ChevronRight } from "lucide-react";
 import DashboardWrapper from "../dashboard-wrapper";
+import { parseQueueFilters, queueQueryString, QUEUE_PAGE_SIZE } from "@/features/admin-review/queue-params";
+import { getReviewQueuePage } from "@/features/admin-review/queue";
 
 export const revalidate = 0; // Ensure lists are always up-to-date
 
-type SearchParams = Promise<{
-  q?: string;
-  status?: string;
-}>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 interface PageProps {
   searchParams: SearchParams;
-}
-
-const validStatuses = ["draft", "submitted", "approved", "rejected", "ranked", "exported"] as const;
-type ApplicationStatusFilter = (typeof validStatuses)[number];
-
-function isApplicationStatusFilter(value: string): value is ApplicationStatusFilter {
-  return validStatuses.includes(value as ApplicationStatusFilter);
 }
 
 export default async function AdminReviewListPage({ searchParams }: PageProps) {
@@ -33,43 +22,17 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
     redirect("/admin/login");
   }
 
-  const resolvedParams = await searchParams;
-  const q = resolvedParams.q || "";
-  const selectedStatus = resolvedParams.status || "";
+  const filters = parseQueueFilters(await searchParams);
+  const q = filters.q;
+  const selectedStatus = filters.status;
 
-  const searchCondition = q
-    ? or(
-        like(applications.firstName, `%${q}%`),
-        like(applications.lastName, `%${q}%`),
-        like(applications.nationalId, `%${q}%`),
-        like(applications.schoolName, `%${q}%`)
-      )
-    : undefined;
-  const statusCondition =
-    selectedStatus && isApplicationStatusFilter(selectedStatus)
-      ? eq(applications.status, selectedStatus)
-      : undefined;
-  const whereCondition =
-    searchCondition && statusCondition
-      ? and(searchCondition, statusCondition)
-      : searchCondition || statusCondition;
-
-  // 2. Fetch applications with filters
-  const filteredApps = await db
-    .select({
-      id: applications.id,
-      firstName: applications.firstName,
-      lastName: applications.lastName,
-      nationalId: applications.nationalId,
-      schoolName: applications.schoolName,
-      gpax: applications.gpax,
-      status: applications.status,
-      updatedAt: applications.updatedAt,
-      announcementOrder: applications.announcementOrder,
-    })
-    .from(applications)
-    .where(whereCondition)
-    .orderBy(desc(applications.updatedAt));
+  // 2. Fetch one page of the queue: oldest submission first
+  const { rows: filteredApps, total, page, pageCount } = await getReviewQueuePage(filters);
+  // Detail links carry the filters and page so "back" returns here
+  const listQuery = queueQueryString({ q, status: selectedStatus, page });
+  const pageHref = (target: number) => `/admin/review${queueQueryString({ q, status: selectedStatus, page: target })}`;
+  const firstRow = total === 0 ? 0 : (page - 1) * QUEUE_PAGE_SIZE + 1;
+  const lastRow = Math.min(page * QUEUE_PAGE_SIZE, total);
 
   // Helper status color mapper
   const getStatusBadge = (status: string) => {
@@ -96,6 +59,18 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 text-rose-700 dark:bg-rose-950/20 dark:text-rose-400 text-xs font-bold border border-rose-100 dark:border-rose-900/30">
             ตีกลับแก้ไข
+          </span>
+        );
+      case "ranked":
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-yellow-400/15 text-yellow-700 dark:bg-yellow-400/10 dark:text-yellow-500 text-xs font-bold border border-yellow-400/40 dark:border-yellow-600/30">
+            จัดอันดับแล้ว
+          </span>
+        );
+      case "exported":
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-700 dark:bg-blue-950/20 dark:text-blue-400 text-xs font-bold border border-blue-100 dark:border-blue-900/30">
+            ส่งออกแล้ว
           </span>
         );
 
@@ -156,6 +131,8 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
               <option value="submitted">ยื่นใบสมัครแล้ว (Submitted)</option>
               <option value="approved">อนุมัติเอกสารแล้ว (Approved)</option>
               <option value="rejected">ตีกลับแก้ไข (Rejected)</option>
+              <option value="ranked">จัดอันดับแล้ว (Ranked)</option>
+              <option value="exported">ส่งออกแล้ว (Exported)</option>
             </select>
             {/* Custom arrow down */}
             <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-500">
@@ -178,7 +155,10 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
       </div>
 
       {/* Candidates List Container */}
-      <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 shadow-sm">
+      <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 shadow-sm space-y-4">
+        <p className="text-xs font-semibold text-slate-500 dark:text-zinc-500">
+          เรียงตามเวลายื่นใบสมัคร (ยื่นก่อนแสดงก่อน) · แสดง {firstRow.toLocaleString()}–{lastRow.toLocaleString()} จาก {total.toLocaleString()} รายการ
+        </p>
         <div className="overflow-x-auto">
           {filteredApps.length > 0 ? (
             <table className="w-full text-left text-sm border-collapse min-w-[750px]">
@@ -219,7 +199,7 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <Link
-                        href={`/admin/review/${app.id}`}
+                        href={`/admin/review/${app.id}${listQuery}`}
                         className="inline-flex items-center justify-center px-3.5 py-2 bg-[#0b52a7]/10 hover:bg-[#0b52a7]/20 dark:bg-blue-950/30 dark:hover:bg-blue-950/55 text-[#0b52a7] dark:text-blue-400 text-xs font-bold transition-all duration-200"
                       >
                         ตรวจสอบ
@@ -237,6 +217,28 @@ export default async function AdminReviewListPage({ searchParams }: PageProps) {
             </div>
           )}
         </div>
+
+        {pageCount > 1 && (
+          <nav className="flex items-center justify-between gap-3 text-xs font-bold" aria-label="เปลี่ยนหน้า">
+            {page > 1 ? (
+              <Link href={pageHref(page - 1)} className="inline-flex items-center gap-1 px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300">
+                <ChevronLeft className="h-4 w-4" /> ก่อนหน้า
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span className="text-slate-500 dark:text-zinc-500">
+              หน้า {page} / {pageCount}
+            </span>
+            {page < pageCount ? (
+              <Link href={pageHref(page + 1)} className="inline-flex items-center gap-1 px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300">
+                ถัดไป <ChevronRight className="h-4 w-4" />
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        )}
       </div>
     </DashboardWrapper>
   );

@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   numeric,
@@ -48,6 +48,8 @@ export const applications = pgTable(
     passwordHash: text("password_hash"),
     resetPin: text("reset_pin"), // stores a PBKDF2 hash of the 6-digit reset PIN
     resetPinExpiresAt: timestamp("reset_pin_expires_at", { withTimezone: true }),
+    // Sessions issued at or before this moment are void (set on logout)
+    sessionsRevokedAt: timestamp("sessions_revoked_at", { withTimezone: true }),
     
     // ข้อมูลติดต่อ
     email: text("email"),
@@ -94,9 +96,10 @@ export const applications = pgTable(
   },
   (table) => [
     uniqueIndex("applications_national_id_unique").on(table.nationalId),
-    uniqueIndex("applications_announcement_order_unique").on(
-      table.announcementOrder,
-    ),
+    // Drafts don't hold a number, so a half-typed draft can't block its real owner
+    uniqueIndex("applications_announcement_order_unique")
+      .on(table.announcementOrder)
+      .where(sql`${table.status} <> 'draft'`),
   ],
 );
 

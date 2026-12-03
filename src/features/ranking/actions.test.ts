@@ -16,12 +16,18 @@ vi.mock("@/server/auth/admin-session", () => ({
 }));
 
 // Mock system settings store
-let mockSettings = {
+let mockSettings: {
+  isRegistrationClosed: boolean;
+  isRanked: boolean;
+  registrationCloseAt?: string | null;
+  registrationOpenAt?: string | null;
+} = {
   isRegistrationClosed: false,
   isRanked: false,
 };
 
 vi.mock("@/lib/system-settings", () => ({
+  getAcademicYear: () => 2569,
   getSystemSettings: vi.fn().mockImplementation(() => mockSettings),
   saveSystemSettings: vi.fn().mockImplementation((s) => {
     mockSettings = s;
@@ -49,6 +55,7 @@ vi.mock("@/db", () => {
   const chain = {
     leftJoin: vi.fn().mockImplementation(() => chain),
     where: vi.fn().mockImplementation(() => chain),
+    orderBy: vi.fn().mockImplementation(() => chain),
     then: vi.fn().mockImplementation((onfulfilled) => Promise.resolve(onfulfilled(queryResult.data))),
   };
 
@@ -78,7 +85,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import {
-  toggleRegistrationClosedAction,
+  setRegistrationClosedAction,
   runRankingAction,
   resetWorkflowAction,
   exportRankedExcelAction,
@@ -96,13 +103,36 @@ describe("Ranking Administrative Actions", () => {
     };
   });
 
-  describe("toggleRegistrationClosedAction", () => {
-    it("toggles the closed state successfully", async () => {
+  describe("setRegistrationClosedAction", () => {
+    it("closes registration", async () => {
       expect(mockSettings.isRegistrationClosed).toBe(false);
-      const res = await toggleRegistrationClosedAction();
+      const res = await setRegistrationClosedAction(true);
       expect(res.success).toBe(true);
       expect(res.settings!.isRegistrationClosed).toBe(true);
       expect(mockSettings.isRegistrationClosed).toBe(true);
+    });
+
+    it("refuses to reopen after the deadline without a new deadline", async () => {
+      mockSettings = { isRegistrationClosed: true, isRanked: false, registrationCloseAt: "2020-01-01T00:00:00.000Z" };
+      const res = await setRegistrationClosedAction(false);
+      expect(res.success).toBe(false);
+      expect(res.needsNewDeadline).toBe(true);
+      expect(mockSettings.isRegistrationClosed).toBe(true);
+    });
+
+    it("reopens with a new deadline so registration is really open", async () => {
+      mockSettings = { isRegistrationClosed: true, isRanked: false, registrationCloseAt: "2020-01-01T00:00:00.000Z" };
+      const newDeadline = new Date(Date.now() + 86_400_000).toISOString();
+      const res = await setRegistrationClosedAction(false, newDeadline);
+      expect(res.success).toBe(true);
+      expect(res.registration!.phase).toBe("open");
+      expect(mockSettings.registrationCloseAt).toBe(newDeadline);
+    });
+
+    it("refuses a new deadline in the past", async () => {
+      mockSettings = { isRegistrationClosed: true, isRanked: false, registrationCloseAt: "2020-01-01T00:00:00.000Z" };
+      const res = await setRegistrationClosedAction(false, "2021-01-01T00:00:00.000Z");
+      expect(res.success).toBe(false);
     });
   });
 
@@ -145,11 +175,38 @@ describe("Ranking Administrative Actions", () => {
 
       queryResult.data = mockEligibleApps;
 
-      const res = await runRankingAction();
+      const res = await runRankingAction({ confirmWarnings: true });
+      expect(res.error).toBeUndefined();
       expect(res.success).toBe(true);
       expect(res.count).toBe(2);
       expect(res.settings!.isRanked).toBe(true);
       expect(mockSettings.isRanked).toBe(true);
+    });
+  });
+
+  describe("runRankingAction checklist", () => {
+    it("asks for confirmation when approved applicants have no exam score", async () => {
+      mockSettings.isRegistrationClosed = true;
+      // The mock returns the same rows for every query, so the missing-score query finds one row
+      queryResult.data = [
+        {
+          id: 1,
+          firstName: "Somchai",
+          lastName: "Deejai",
+          announcementOrder: 1,
+          mathGpa: "3.50",
+          scienceGpa: "3.60",
+          englishGpa: "3.70",
+          gpax: "3.80",
+          examMathScore: "45.00",
+          examScienceScore: "48.00",
+        },
+      ];
+      const res = await runRankingAction();
+      expect(res.success).toBe(false);
+      expect(res.needsConfirmation).toBe(true);
+      expect(res.checklist!.missingScoreCount).toBe(1);
+      expect(mockSettings.isRanked).toBe(false);
     });
   });
 

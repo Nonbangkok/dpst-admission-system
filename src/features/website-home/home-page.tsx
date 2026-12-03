@@ -18,6 +18,7 @@ import { Navbar } from "@/components/shared/navbar";
 import { ContactFab } from "@/components/shared/contact-fab";
 import { Footer } from "@/components/shared/footer";
 import { getNewsPosts, type NewsPost } from "@/features/news/actions";
+import { useAcademicYear } from "@/components/shared/academic-year";
 
 const DNA_HELIX_POINTS = Array.from({ length: 25 }).map((_, i) => {
   const t = i / 24;
@@ -33,6 +34,7 @@ const DNA_PATH_1 = DNA_HELIX_POINTS.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x1
 const DNA_PATH_2 = DNA_HELIX_POINTS.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x2.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
 
 export default function WebsiteHomePage() {
+  const academicYear = useAcademicYear();
   const [dbPosts, setDbPosts] = useState<NewsPost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
 
@@ -55,7 +57,7 @@ export default function WebsiteHomePage() {
   const newsItems = [
     {
       date: "15 พ.ค. 2026",
-      title: "ประกาศเกณฑ์การรับสมัครนักเรียนเข้าโครงการ พสวท. ปีการศึกษา 2569",
+      title: `ประกาศเกณฑ์การรับสมัครนักเรียนเข้าโครงการ พสวท. ปีการศึกษา ${academicYear}`,
       category: "ประกาศรับสมัคร",
     },
     {
@@ -308,7 +310,7 @@ export default function WebsiteHomePage() {
             <div className="lg:col-span-5">
               <div className="bg-white dark:bg-zinc-900 border-l-4 border-yellow-400 shadow-xl">
                 <div className="bg-[#08407f] px-6 py-4">
-                  <h3 className="text-sm font-bold text-white tracking-wide uppercase">กำหนดการสมัครปีการศึกษา 2569</h3>
+                  <h3 className="text-sm font-bold text-white tracking-wide uppercase">กำหนดการสมัครปีการศึกษา {academicYear}</h3>
                 </div>
                 <div className="divide-y divide-slate-100 dark:divide-zinc-800">
                   <div className="flex gap-4 px-6 py-4">
